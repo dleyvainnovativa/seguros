@@ -920,3 +920,42 @@ main.container-fluid > .d-flex:first-child h1::before {
         margin-right: 0;
     }
 }
+
+/* Reports — net premium card left-border accent */
+.stat-card.stat-net { border-left-color: var(--color-accent) !important; }
+
+/* ============================================================
+   ─── CLIENT AVATARS ───
+   Used in clientes index/show. Initial-on-gradient for individuals,
+   building icon on neutral for companies.
+   ============================================================ */
+
+.client-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #2563eb, #1e40af);
+    color: white;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    flex-shrink: 0;
+    letter-spacing: -0.02em;
+}
+
+.client-avatar--company {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
+    font-size: 1.0625rem;
+}
+
+.client-avatar--lg {
+    width: 64px;
+    height: 64px;
+    font-size: 1.5rem;
+}
+
+.client-avatar--lg.client-avatar--company {
+    font-size: 1.625rem;
+}

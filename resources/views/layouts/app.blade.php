@@ -58,11 +58,12 @@
                         <i class="fa-solid fa-file-contract"></i>
                         <span>Pólizas</span>
                     </a>
-                    <a href="#" class="app-header__link">
+                    <a href="{{ route('clientes.index') }}" class="app-header__link {{ request()->routeIs('clientes.*') ? 'is-active' : '' }}">
                         <i class="fa-solid fa-users"></i>
                         <span>Clientes</span>
                     </a>
-                    <a href="#" class="app-header__link">
+                    <a href="{{ route('reportes.index') }}"
+                        class="app-header__link {{ request()->routeIs('reportes.*') ? 'is-active' : '' }}">
                         <i class="fa-solid fa-chart-line"></i>
                         <span>Reportes</span>
                     </a>
@@ -181,7 +182,7 @@
                 <span class="app-header__brand-mark">
                     <i class="fa-solid fa-shield-halved"></i>
                 </span>
-                <span class="app-header__brand-text">Seguros App</span>
+                <span class="app-header__brand-text ms-3">Seguros App</span>
             </a>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
         </div>
@@ -192,11 +193,12 @@
                     <i class="fa-solid fa-file-contract"></i>
                     <span>Pólizas</span>
                 </a>
-                <a href="#" class="app-drawer__link">
+                <a href="{{ route('clientes.index') }}" class="app-drawer__link {{ request()->routeIs('clientes.*') ? 'is-active' : '' }}">
                     <i class="fa-solid fa-users"></i>
                     <span>Clientes</span>
                 </a>
-                <a href="#" class="app-drawer__link">
+                <a href="{{ route('reportes.index') }}"
+                    class="app-drawer__link {{ request()->routeIs('reportes.*') ? 'is-active' : '' }}">
                     <i class="fa-solid fa-chart-line"></i>
                     <span>Reportes</span>
                 </a>
