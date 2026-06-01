@@ -6,6 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\PolicyStatus;
 use App\Models\Policy;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class PolizasController extends Controller
@@ -49,9 +50,14 @@ class PolizasController extends Controller
                 });
             })
             ->when(
-                $request->filled('status'),
+                $request->filled('insurance_company_id'),
                 fn($q) =>
-                $q->where('status', $request->string('status'))
+                $q->where('insurance_company_id', $request->integer('insurance_company_id'))
+            )
+            ->when(
+                $request->filled('payment_period'),
+                fn($q) =>
+                $q->where('payment_period', $request->string('payment_period'))
             )
             ->when($request->filled('urgency'), function ($q) use ($request) {
                 // Filter by urgency band; we'll compute the actual days
@@ -93,11 +99,13 @@ class PolizasController extends Controller
             'policies' => $policies,
             'summary'  => $summary,
             'filters'  => [
-                'search'  => $request->input('search', ''),
-                'status'  => $request->input('status', ''),
-                'urgency' => $request->input('urgency', ''),
+                'search'               => $request->input('search', ''),
+                'insurance_company_id' => $request->input('insurance_company_id', ''),
+                'payment_period'       => $request->input('payment_period', ''),
+                'urgency'              => $request->input('urgency', ''),
             ],
-            'statusOptions' => PolicyStatus::cases(),
+            'insuranceCompanies' => \App\Models\InsuranceCompany::active()->orderBy('name')->get(),
+            'paymentPeriods'     => \App\Enums\PaymentPeriod::cases(),
         ]);
     }
 
@@ -315,5 +323,120 @@ class PolizasController extends Controller
             $days <= 15 => (object) ['key' => 'upcoming', 'badgeClass' => 'bg-info text-dark',   'rowClass' => '',              'icon' => 'fa-calendar-day'],
             default     => (object) ['key' => 'far',      'badgeClass' => 'bg-light text-dark',  'rowClass' => '',              'icon' => 'fa-calendar'],
         };
+    }
+
+    /**
+     * GET /polizas/{policy}/editar
+     *
+     * Show the edit form.
+     */
+    public function edit(Request $request, Policy $policy): View
+    {
+        abort_if($policy->agent_id !== $request->user()->id, 403);
+
+        $policy->load(['client', 'insuranceCompany', 'items', 'payments']);
+
+        return view('polizas.edit', [
+            'policy'             => $policy,
+            'insuranceCompanies' => \App\Models\InsuranceCompany::active()->orderBy('name')->get(),
+            'policyTypes'        => \App\Enums\PolicyType::cases(),
+            'policyStatuses'     => \App\Enums\PolicyStatus::cases(),
+            'paymentPeriods'     => \App\Enums\PaymentPeriod::cases(),
+            'paymentTypes'       => \App\Enums\PaymentType::cases(),
+            'clientTypes'        => \App\Enums\ClientType::cases(),
+            'collectedTotal'     => (float) $policy->payments->where('amount_paid', '>', 0)->sum('amount_paid'),
+        ]);
+    }
+
+    /**
+     * PATCH /polizas/{policy}
+     *
+     * Save edits. If any schedule-affecting field changes, the payment
+     * schedule is rebuilt — but already-paid installments are preserved.
+     */
+    public function update(
+        Request $request,
+        Policy $policy,
+        \App\Services\Payments\PaymentScheduleRebuilder $rebuilder,
+    ): \Illuminate\Http\RedirectResponse {
+        abort_if($policy->agent_id !== $request->user()->id, 403);
+
+        $rules = [
+            // Client
+            'client.full_name'       => ['required', 'string', 'max:255'],
+            'client.client_type'     => ['required', 'in:individual,company'],
+            'client.tax_id'          => ['nullable', 'string', 'max:13', 'regex:/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{0,3}$/'],
+            'client.tax_id_complete' => ['boolean'],
+            'client.email'           => ['nullable', 'email', 'max:255'],
+            'client.phone'           => ['nullable', 'string', 'max:32'],
+            'client.phone_alt'       => ['nullable', 'string', 'max:32'],
+            'client.address_line'    => ['nullable', 'string', 'max:255'],
+            'client.city'            => ['nullable', 'string', 'max:120'],
+            'client.state'           => ['nullable', 'string', 'max:120'],
+            'client.postal_code'     => ['nullable', 'string', 'max:10'],
+
+            // Policy
+            'policy.insurance_company_id' => ['required', 'exists:insurance_companies,id'],
+            'policy.policy_type'          => ['required', 'in:auto,life,home,health,business,other'],
+            'policy.status'               => ['required', 'in:pending_review,active,expired,cancelled,renewed'],
+            'policy.start_date'           => ['required', 'date'],
+            'policy.end_date'             => ['required', 'date', 'after:policy.start_date'],
+            'policy.net_premium'          => ['required', 'numeric', 'min:0'],
+            'policy.total_premium'        => ['required', 'numeric', 'min:0'],
+            'policy.currency'             => ['required', 'string', 'size:3'],
+            'policy.payment_period'       => ['required', 'in:monthly,quarterly,semiannual,annual,single'],
+            'policy.tipo_pago'            => ['required', 'in:manual,domiciliado'],
+            'policy.installments_total'   => ['required', 'integer', 'min:1', 'max:120'],
+            'policy.notes'                => ['nullable', 'string', 'max:5000'],
+
+            // Whether to rebuild the schedule (checkbox)
+            'rebuild_schedule' => ['nullable', 'boolean'],
+        ];
+
+        $validated = $request->validate($rules);
+
+        // Detect schedule-affecting changes.
+        $scheduleFields = [
+            'start_date',
+            'end_date',
+            'total_premium',
+            'payment_period',
+            'installments_total'
+        ];
+        $scheduleChanged = false;
+        foreach ($scheduleFields as $f) {
+            if ((string) $policy->{$f} !== (string) $validated['policy'][$f]) {
+                $scheduleChanged = true;
+                break;
+            }
+        }
+
+        DB::transaction(function () use ($policy, $validated, $rebuilder, $scheduleChanged) {
+            // Update client.
+            $clientData = $validated['client'];
+            $clientData['tax_id_complete'] = (bool) ($clientData['tax_id_complete'] ?? false);
+            $clientData['tax_id'] = $clientData['tax_id']
+                ? strtoupper(preg_replace('/\s/', '', $clientData['tax_id']))
+                : null;
+            $policy->client->update($clientData);
+
+            // Update policy.
+            $policyData = $validated['policy'];
+            $policyData['installment_amount'] = round(
+                (float) $policyData['total_premium'] / max(1, (int) $policyData['installments_total']),
+                2,
+            );
+            $policy->update($policyData);
+
+            // Rebuild schedule if the agent opted in AND something relevant changed.
+            $rebuild = $scheduleChanged && (bool) ($validated['rebuild_schedule'] ?? false);
+            if ($rebuild) {
+                $rebuilder->rebuild($policy->fresh());
+            }
+        });
+
+        return redirect()
+            ->route('polizas.show', $policy)
+            ->with('success', 'Póliza actualizada correctamente.');
     }
 }

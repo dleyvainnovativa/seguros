@@ -107,28 +107,33 @@
                 </div>
             </div>
             <div class="col-md-3">
-                <label for="status" class="form-label small text-muted mb-1">Estado</label>
-                <select class="form-select" id="status" name="status">
-                    <option value="">Todos</option>
-                    @foreach($statusOptions as $opt)
-                    <option value="{{ $opt->value }}" @selected($filters['status']===$opt->value)>
-                        {{ $opt->label() }}
+                <label for="insurance_company_id" class="form-label small text-muted mb-1">Aseguradora</label>
+                <select class="form-select" id="insurance_company_id" name="insurance_company_id">
+                    <option value="">Todas</option>
+                    @foreach($insuranceCompanies as $company)
+                    <option value="{{ $company->id }}"
+                        @selected((string) $filters['insurance_company_id']===(string) $company->id)>
+                        {{ $company->name }}
                     </option>
                     @endforeach
                 </select>
             </div>
             <div class="col-md-3">
-                <label for="urgency" class="form-label small text-muted mb-1">Urgencia</label>
-                <select class="form-select" id="urgency" name="urgency">
+                <label for="payment_period" class="form-label small text-muted mb-1">Periodicidad</label>
+                <select class="form-select" id="payment_period" name="payment_period">
                     <option value="">Todas</option>
-                    <option value="overdue" @selected($filters['urgency']==='overdue' )>Vencidos</option>
-                    <option value="critical" @selected($filters['urgency']==='critical' )>Crítico (0–3 d)</option>
-                    <option value="soon" @selected($filters['urgency']==='soon' )>Pronto (4–7 d)</option>
-                    <option value="upcoming" @selected($filters['urgency']==='upcoming' )>Próximo (8–15 d)</option>
-                    <option value="comfortable" @selected($filters['urgency']==='comfortable' )>Holgado (15+ d)</option>
-                    <option value="none" @selected($filters['urgency']==='none' )>Sin pagos pendientes</option>
+                    @foreach($paymentPeriods as $period)
+                    <option value="{{ $period->value }}"
+                        @selected($filters['payment_period']===$period->value)>
+                        {{ $period->label() }}
+                    </option>
+                    @endforeach
                 </select>
             </div>
+            {{-- Keep urgency in the query string when set by a summary-card click --}}
+            @if($filters['urgency'])
+            <input type="hidden" name="urgency" value="{{ $filters['urgency'] }}">
+            @endif
             <div class="col-md-1 d-grid">
                 <button type="submit" class="btn btn-dark">
                     <i class="fa-solid fa-filter"></i>
@@ -161,7 +166,7 @@
                 <tr>
                     <td colspan="8" class="text-center py-5 text-muted">
                         <i class="fa-solid fa-folder-open fs-1 d-block mb-2 opacity-50"></i>
-                        @if($filters['search'] || $filters['status'] || $filters['urgency'])
+                        @if($filters['search'] || $filters['insurance_company_id'] || $filters['payment_period'] || $filters['urgency'])
                         No se encontraron pólizas con los filtros aplicados.
                         <a href="{{ route('polizas.index') }}" class="d-block mt-2">Limpiar filtros</a>
                         @else
