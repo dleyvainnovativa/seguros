@@ -28,22 +28,50 @@ class PaymentScheduleGenerator
             return [];
         }
 
-        $amountPerInstallment = $policy->installment_amount
-            ?? round((float) $policy->total_premium / $count, 2);
-
         $startDate = CarbonImmutable::parse($policy->start_date);
         $monthsBetween = $policy->payment_period->monthsBetween();
+
+        // Detect the unequal-schedule case: a distinct "Pago Inicial" with
+        // smaller "Pagos Subsecuentes". Both must be present and the policy
+        // must have more than one installment.
+        $first = $policy->first_payment_amount !== null
+            ? (float) $policy->first_payment_amount
+            : null;
+        $subsequent = $policy->subsequent_payment_amount !== null
+            ? (float) $policy->subsequent_payment_amount
+            : null;
+
+        $hasUnequalSchedule = $count > 1 && $first !== null && $subsequent !== null;
+
+        // Equal-installment amount (used when the schedule is uniform).
+        $equalAmount = $policy->installment_amount !== null
+            ? (float) $policy->installment_amount
+            : round((float) $policy->total_premium / $count, 2);
 
         $payments = [];
         $accumulated = 0.0;
 
         for ($i = 1; $i <= $count; $i++) {
-            // Last installment absorbs rounding remainder so the total
-            // always matches the policy's total_premium exactly.
             $isLast = ($i === $count);
-            $amount = $isLast
-                ? round((float) $policy->total_premium - $accumulated, 2)
-                : $amountPerInstallment;
+
+            if ($hasUnequalSchedule) {
+                // First installment uses the larger "Pago Inicial"; the rest
+                // use the "Pagos Subsecuentes" amount. The last one absorbs
+                // rounding so the schedule sums to total_premium exactly.
+                if ($i === 1) {
+                    $amount = $first;
+                } elseif ($isLast) {
+                    $amount = round((float) $policy->total_premium - $accumulated, 2);
+                } else {
+                    $amount = $subsequent;
+                }
+            } else {
+                // Uniform schedule: last installment absorbs the remainder.
+                $amount = $isLast
+                    ? round((float) $policy->total_premium - $accumulated, 2)
+                    : $equalAmount;
+            }
+
             $accumulated += $amount;
 
             $dueDate = $monthsBetween > 0

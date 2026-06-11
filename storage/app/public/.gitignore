@@ -1,2 +1,7 @@
 *
 !.gitignore
+
+!seguros/
+!seguros/prompt.txt
+!seguros/schema.json
+!seguros/output.json

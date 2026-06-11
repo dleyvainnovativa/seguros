@@ -243,6 +243,8 @@ class ExtractionPersister
             'payment_period'       => $policyData['payment_period'],
             'tipo_pago'            => $policyData['tipo_pago'] ?? 'manual',
             'installment_amount'   => $policyData['installment_amount'] ?? null,
+            'first_payment_amount' => $policyData['first_payment_amount'] ?? null,
+            'subsequent_payment_amount' => $policyData['subsequent_payment_amount'] ?? null,
             'installments_total'   => $policyData['installments_total'] ?? null,
             'extraction_status'    => $needsReview
                 ? ExtractionStatus::NeedsReview->value

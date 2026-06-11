@@ -1,0 +1,94 @@
+{
+  "confidence": 0.92,
+  "client": {
+    "client_type": "individual",
+    "full_name": "PEREZ GARCIA JUAN CARLOS",
+    "tax_id": "PEGJ850315ABC",
+    "tax_id_raw": "PEGJ850315ABC",
+    "tax_id_complete": true,
+    "email": null,
+    "phone": "2291234567",
+    "phone_alt": null,
+    "birth_date": "1985-03-15",
+    "address_line": "AV. REFORMA 123 INT 4, COL. CENTRO",
+    "city": "VERACRUZ",
+    "state": "VERACRUZ",
+    "postal_code": "91000"
+  },
+  "policy": {
+    "insurance_company_id": 4,
+    "insurance_company_name_raw": "QUALITAS COMPAÑIA DE SEGUROS S.A. DE C.V.",
+    "policy_number": "AUT-VER-2026-00012345",
+    "policy_type": "auto",
+    "start_date": "2026-04-01",
+    "end_date": "2027-04-01",
+    "net_premium": 12450.00,
+    "total_premium": 14442.00,
+    "currency": "MXN",
+    "payment_period": "monthly",
+    "tipo_pago": "manual",
+    "installments_total": 12,
+    "installment_amount": null,
+    "first_payment_amount": 2453.50,
+    "subsequent_payment_amount": 1089.86,
+    "notes": "Unequal schedule: Pago Inicial $2,453.50 (incluye derecho de póliza), 11 Pagos Subsecuentes de $1,089.86. total_premium tomado de IMPORTE TOTAL, no del subtotal."
+  },
+  "policy_items": [
+    {
+      "item_type": "vehicle",
+      "description": "Nissan Versa 2020 sedan, plate VER-123-AB",
+      "insured_amount": 215000.00,
+      "details": {
+        "vin": "3N1CN7AP0LL123456",
+        "plate": "VER-123-AB",
+        "year": 2020,
+        "make": "NISSAN",
+        "model": "VERSA SENSE TM",
+        "color": "BLANCO"
+      }
+    },
+    {
+      "item_type": "vehicle",
+      "description": "Toyota Hilux 2022 pickup, plate VER-456-CD",
+      "insured_amount": 485000.00,
+      "details": {
+        "vin": "MR0FB22G701234567",
+        "plate": "VER-456-CD",
+        "year": 2022,
+        "make": "TOYOTA",
+        "model": "HILUX DOBLE CABINA 4X4",
+        "color": "GRIS PLATA"
+      }
+    },
+    {
+      "item_type": "coverage",
+      "description": "Daños materiales",
+      "insured_amount": null,
+      "details": {
+        "coverage_name": "DAÑOS MATERIALES",
+        "limit": null,
+        "deductible": 5.0
+      }
+    },
+    {
+      "item_type": "coverage",
+      "description": "Robo total",
+      "insured_amount": null,
+      "details": {
+        "coverage_name": "ROBO TOTAL",
+        "limit": null,
+        "deductible": 10.0
+      }
+    },
+    {
+      "item_type": "coverage",
+      "description": "Responsabilidad civil por daños a terceros",
+      "insured_amount": 3000000.00,
+      "details": {
+        "coverage_name": "RESPONSABILIDAD CIVIL",
+        "limit": 3000000.00,
+        "deductible": null
+      }
+    }
+  ]
+}

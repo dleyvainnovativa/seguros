@@ -1,0 +1,488 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://insurance-manager.local/schemas/policy-extraction.json",
+  "title": "PolicyExtraction",
+  "description": "Structured output produced by the AI agent from raw insurance policy text. Matches the brokerage's database schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "confidence",
+    "client",
+    "policy",
+    "policy_items"
+  ],
+  "properties": {
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Overall extraction confidence. < 0.7 will route the policy to 'needs_review' status."
+    },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "client_type",
+        "full_name",
+        "tax_id",
+        "tax_id_raw",
+        "tax_id_complete"
+      ],
+      "properties": {
+        "client_type": {
+          "type": "string",
+          "enum": [
+            "individual",
+            "company"
+          ],
+          "description": "Must match one of the values in the client_types catalog."
+        },
+        "full_name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 255,
+          "description": "Uppercase, single-spaced. Full legal name as it appears in the document."
+        },
+        "tax_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-ZÑ&]{3,4}\\d{6}[A-Z0-9]{0,3}$",
+          "description": "RFC as found in the document. May be partial (10-13 chars). Letters uppercase, no spaces or dashes. Null only if no recognizable RFC pattern is present."
+        },
+        "tax_id_raw": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "RFC exactly as printed in the document (before normalization). Useful for debugging OCR issues."
+        },
+        "tax_id_complete": {
+          "type": "boolean",
+          "description": "True only when tax_id is the full 13 chars (individual) or 12 chars (company) including homoclave. False for partial RFCs that need agent completion."
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "email"
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 32
+        },
+        "phone_alt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 32
+        },
+        "birth_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "address_line": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "city": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "state": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "postal_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 10
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "insurance_company_id",
+        "insurance_company_name_raw",
+        "policy_number",
+        "policy_type",
+        "start_date",
+        "end_date",
+        "net_premium",
+        "total_premium",
+        "currency",
+        "payment_period",
+        "installments_total",
+        "installment_amount",
+        "first_payment_amount",
+        "subsequent_payment_amount",
+        "tipo_pago"
+      ],
+      "properties": {
+        "insurance_company_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Resolved against the insurance_companies catalog. Null if not found — agent will pick manually."
+        },
+        "insurance_company_name_raw": {
+          "type": "string",
+          "description": "Insurance company name exactly as printed in the document. Always populate, even when insurance_company_id is found."
+        },
+        "policy_number": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "policy_type": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "life",
+            "home",
+            "health",
+            "business",
+            "other"
+          ]
+        },
+        "start_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "end_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "net_premium": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Prima neta — the SUBTOTAL before taxes and fees. Labeled 'Prima Neta' or 'Subtotal'."
+        },
+        "total_premium": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Prima total — the FINAL amount the client pays, INCLUDING taxes and fees (IVA, derecho de póliza, recargos por pago fraccionado). Found under 'IMPORTE TOTAL', 'Total a Pagar', or 'Total'. NEVER use the subtotal or prima neta here. It is the largest total figure on the policy."
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO 4217 currency code. Default MXN."
+        },
+        "payment_period": {
+          "type": "string",
+          "enum": [
+            "monthly",
+            "quarterly",
+            "semiannual",
+            "annual",
+            "single"
+          ]
+        },
+        "tipo_pago": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "domiciliado"
+          ],
+          "description": "How payments are collected. 'manual' = agent collects from client. 'domiciliado' = insurer auto-charges client's card/account."
+        },
+        "installments_total": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Total number of payments over the full policy term."
+        },
+        "installment_amount": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Amount per installment when ALL payments are equal. May be null if first/subsequent amounts differ or the doc only shows the total."
+        },
+        "first_payment_amount": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Amount of the FIRST installment, explicitly labeled 'Pago Inicial' or 'Primer Pago'. On Mexican policies this is usually LARGER than subsequent payments. Null when all payments are equal."
+        },
+        "subsequent_payment_amount": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Amount of each payment AFTER the first, labeled 'Pagos Subsecuentes', 'Pagos Siguientes', or 'Recibos Subsecuentes'. Null when all payments are equal."
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "AI-authored observations for the agent to review. Examples: ambiguities, missing fields, OCR concerns."
+        }
+      }
+    },
+    "policy_items": {
+      "type": "array",
+      "description": "Every covered item, beneficiary, or coverage found in the document. Empty array if none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_type",
+          "description",
+          "details"
+        ],
+        "properties": {
+          "item_type": {
+            "type": "string",
+            "enum": [
+              "vehicle",
+              "property",
+              "beneficiary",
+              "coverage",
+              "concept"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Human-readable summary of the item (e.g., 'Nissan Versa 2020 — plate ABC-123-D')."
+          },
+          "insured_amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Sum insured for this specific item, if applicable."
+          },
+          "details": {
+            "type": "object",
+            "description": "Type-specific data. Shape depends on item_type. See examples in output.json.",
+            "additionalProperties": true
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "item_type": {
+                  "const": "vehicle"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "details": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "vin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "plate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "year": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1900,
+                      "maximum": 2100
+                    },
+                    "make": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "item_type": {
+                  "const": "property"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "details": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "type": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "house, apartment, commercial, etc."
+                    },
+                    "sq_meters": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "item_type": {
+                  "const": "beneficiary"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "details": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "relationship": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "percentage": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "item_type": {
+                  "const": "coverage"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "details": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "coverage_name": {
+                      "type": "string"
+                    },
+                    "limit": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "deductible": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "coverage_name"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "item_type": {
+                  "const": "concept"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "details": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {}
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

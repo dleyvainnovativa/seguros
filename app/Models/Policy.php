@@ -29,6 +29,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $currency
  * @property PaymentPeriod $payment_period
  * @property float|null $installment_amount
+ * @property float|null $first_payment_amount
+ * @property float|null $subsequent_payment_amount
  * @property int|null $installments_total
  * @property ExtractionStatus $extraction_status
  * @property array|null $extraction_raw
@@ -57,6 +59,8 @@ class Policy extends Model
         'payment_period',
         'tipo_pago',
         'installment_amount',
+        'first_payment_amount',
+        'subsequent_payment_amount',
         'installments_total',
         'extraction_status',
         'extraction_raw',
@@ -73,6 +77,8 @@ class Policy extends Model
             'net_premium' => 'decimal:2',
             'total_premium' => 'decimal:2',
             'installment_amount' => 'decimal:2',
+            'first_payment_amount' => 'decimal:2',
+            'subsequent_payment_amount' => 'decimal:2',
             'extraction_raw' => 'array',
             'policy_type' => PolicyType::class,
             'status' => PolicyStatus::class,

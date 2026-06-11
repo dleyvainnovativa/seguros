@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PaymentStatus;
 use App\Enums\PolicyStatus;
 use App\Models\Policy;
+use App\Services\Payments\PaymentScheduleGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -357,7 +358,7 @@ class PolizasController extends Controller
     public function update(
         Request $request,
         Policy $policy,
-        \App\Services\Payments\PaymentScheduleRebuilder $rebuilder,
+        PaymentScheduleGenerator $rebuilder,
     ): \Illuminate\Http\RedirectResponse {
         abort_if($policy->agent_id !== $request->user()->id, 403);
 
