@@ -21,8 +21,54 @@ class ClientesController extends Controller
     {
         $agent = $request->user();
 
+        // ── Base filtered query (shared by summary + table) ──────────────
+        $applyFilters = function ($q) use ($request) {
+            $q->where('agent_id', $request->user()->id)
+                ->when($request->filled('search'), function ($q) use ($request) {
+                    $search = $request->string('search')->toString();
+                    $q->where(function ($q) use ($search) {
+                        $q->where('full_name', 'like', "%{$search}%")
+                            ->orWhere('tax_id', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%");
+                    });
+                })
+                ->when(
+                    $request->filled('type'),
+                    fn($q) =>
+                    $q->where('client_type', $request->string('type'))
+                )
+                ->when($request->input('rfc_status'), function ($q, $status) {
+                    if ($status === 'incomplete') {
+                        $q->whereNotNull('tax_id')->where('tax_id_complete', false);
+                    } elseif ($status === 'missing') {
+                        $q->whereNull('tax_id');
+                    } elseif ($status === 'complete') {
+                        $q->where('tax_id_complete', true);
+                    }
+                });
+        };
+
+        // ── Summary cards — aggregates across the WHOLE filtered set ──────
+        $summaryBase = Client::query()->tap($applyFilters);
+
+        $summary = [
+            'total'          => (clone $summaryBase)->count(),
+            'individual'     => (clone $summaryBase)->where('client_type', 'individual')->count(),
+            'company'        => (clone $summaryBase)->where('client_type', 'company')->count(),
+            'incomplete_rfc' => (clone $summaryBase)->whereNotNull('tax_id')->where('tax_id_complete', false)->count(),
+            'total_premium'  => (float) (clone $summaryBase)
+                ->withSum([
+                    'policies as tp' => fn($q) =>
+                    $q->where('status', PolicyStatus::Active->value)
+                ], 'total_premium')
+                ->get()
+                ->sum('tp'),
+        ];
+
+        // ── Paginated table ──────────────────────────────────────────────
         $clients = Client::query()
-            ->where('agent_id', $agent->id)
+            ->tap($applyFilters)
             ->withCount([
                 'policies as policies_count',
                 'policies as active_policies_count' => fn($q) =>
@@ -36,47 +82,12 @@ class ClientesController extends Controller
                 'total_premium'
             )
             ->withMax('policies as last_policy_at', 'created_at')
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $search = $request->string('search')->toString();
-                $q->where(function ($q) use ($search) {
-                    $q->where('full_name', 'like', "%{$search}%")
-                        ->orWhere('tax_id', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%");
-                });
-            })
-            ->when(
-                $request->filled('type'),
-                fn($q) =>
-                $q->where('client_type', $request->string('type'))
-            )
-            ->when($request->filled('rfc_status') === false ? false : $request->input('rfc_status'), function ($q, $status) {
-                if ($status === 'incomplete') {
-                    $q->whereNotNull('tax_id')->where('tax_id_complete', false);
-                } elseif ($status === 'missing') {
-                    $q->whereNull('tax_id');
-                } elseif ($status === 'complete') {
-                    $q->where('tax_id_complete', true);
-                }
-            })
-            // NULLS LAST behavior works across MySQL and PostgreSQL with this trick:
-            // MySQL sorts NULLs first by default, so we invert with "IS NULL"
-            // (NULL → 1, value → 0), then sort by value descending.
+            // NULLS LAST across MySQL and PostgreSQL: NULL → 1 sorts after value → 0.
             ->orderByRaw('last_policy_at IS NULL ASC')
             ->orderByDesc('last_policy_at')
             ->orderBy('full_name')
-            ->get();
-
-        $summary = [
-            'total'      => $clients->count(),
-            'individual' => $clients->filter(fn($c) => $c->client_type->value === 'individual')->count(),
-            'company'    => $clients->filter(fn($c) => $c->client_type->value === 'company')->count(),
-            'incomplete_rfc' => $clients->filter(
-                fn($c) =>
-                $c->tax_id !== null && ! $c->tax_id_complete
-            )->count(),
-            'total_premium' => (float) $clients->sum('total_premium_sum'),
-        ];
+            ->paginate(20)
+            ->withQueryString();
 
         return view('clientes.index', [
             'clients' => $clients,

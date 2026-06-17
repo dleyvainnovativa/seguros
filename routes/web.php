@@ -7,10 +7,11 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\PolizasController;
 use App\Http\Controllers\Api\PolizaController as APIPolizas;
 use App\Http\Controllers\ClientesController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportsController;
 
 Route::get('/login',    [AuthController::class, 'showLogin'])->name('login');
-Route::get('/logout',    [AuthController::class, 'logout'])->name('logout');
+// Route::get('/logout',    [AuthController::class, 'logout'])->name('logout');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/auth/firebase', [AuthController::class, 'firebaseLogin'])->name('auth.firebase');
 
@@ -27,9 +28,19 @@ Route::middleware('firebase.auth')->group(function () {
     Route::get('/clientes',           [ClientesController::class, 'index'])->name('clientes.index');
     Route::get('/clientes/{client}',  [ClientesController::class, 'show'])->name('clientes.show');
 
-
     Route::get('/reportes', [ReportsController::class, 'index'])->name('reportes.index');
+
+    // Profile
+    Route::get('/perfil',   [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/perfil', [ProfileController::class, 'update'])->name('profile.update');
 });
+
+Route::post('/logout', function (\Illuminate\Http\Request $request) {
+    auth()->guard('web')->logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+    return redirect('/');
+})->name('logout');
 
 
 Route::get('/api',)->name('api');

@@ -15,9 +15,9 @@
         </p>
     </div>
     <div class="d-flex gap-2">
-        <a href="#" class="btn btn-outline-secondary">
+        <!-- <a href="#" class="btn btn-outline-secondary">
             <i class="fa-solid fa-file-export me-1"></i> Exportar
-        </a>
+        </a> -->
         <a href="{{ route('polizas.create') }}" class="btn btn-primary">
             <i class="fa-solid fa-user-plus me-1"></i> Nuevo cliente
         </a>
@@ -102,15 +102,15 @@
             </div>
             <div class="col-md-1 d-grid">
                 <button type="submit" class="btn btn-dark">
-                    <i class="fa-solid fa-filter"></i>
+                    <i class="fa-solid fa-search"></i>
                 </button>
             </div>
         </form>
     </div>
 </div>
 
-{{-- ─────────── Client table ─────────── --}}
-<div class="card">
+{{-- ─────────── Client table — desktop ─────────── --}}
+<div class="card d-none d-lg-block">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead class="bg-light">
@@ -120,12 +120,12 @@
                     <th class="text-center">Pólizas</th>
                     <th class="text-end">Prima activa</th>
                     <th>Última póliza</th>
-                    <th class="text-end pe-4" style="width:160px;">Acciones</th>
+                    <th class="text-end pe-4" style="width:50px;"></th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($clients as $client)
-                <tr>
+                <tr class="row-clickable" data-href="{{ route('clientes.show', $client) }}">
                     {{-- Client name + avatar + RFC --}}
                     <td class="ps-4">
                         <div class="d-flex align-items-center">
@@ -219,26 +219,9 @@
                         @endif
                     </td>
 
-                    {{-- Actions --}}
+                    {{-- Chevron — whole row clickable --}}
                     <td class="text-end pe-4">
-                        @if($client->phone)
-                        <a href="tel:{{ $client->phone }}"
-                            class="btn btn-sm btn-outline-success"
-                            title="Llamar">
-                            <i class="fa-solid fa-phone"></i>
-                        </a>
-                        <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $client->phone) }}"
-                            target="_blank"
-                            class="btn btn-sm btn-outline-success"
-                            title="WhatsApp">
-                            <i class="fa-brands fa-whatsapp"></i>
-                        </a>
-                        @endif
-                        <a href="{{ route('clientes.show', $client) }}"
-                            class="btn btn-sm btn-outline-primary"
-                            title="Ver detalle">
-                            <i class="fa-solid fa-eye"></i>
-                        </a>
+                        <i class="fa-solid fa-chevron-right text-muted small"></i>
                     </td>
                 </tr>
                 @empty
@@ -260,6 +243,56 @@
             </tbody>
         </table>
     </div>
+
+    @if($clients->hasPages())
+    <div class="card-footer bg-white border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small text-muted">
+            Mostrando {{ $clients->firstItem() }}–{{ $clients->lastItem() }}
+            de {{ $clients->total() }}
+        </div>
+        {{ $clients->onEachSide(1)->links('pagination::bootstrap-5') }}
+    </div>
+    @endif
+</div>
+
+{{-- ─────────── Client list — mobile ─────────── --}}
+<div class="d-lg-none">
+    @forelse($clients as $client)
+    @include('clientes.partials.client_card', ['client' => $client])
+    @empty
+    <div class="card">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="fa-solid fa-users-slash fs-1 d-block mb-2 opacity-50"></i>
+            @if($filters['search'] || $filters['type'] || $filters['rfc_status'])
+            No se encontraron clientes con los filtros aplicados.
+            <a href="{{ route('clientes.index') }}" class="d-block mt-2">Limpiar filtros</a>
+            @else
+            Aún no hay clientes registrados.
+            @endif
+        </div>
+    </div>
+    @endforelse
+
+    @if($clients->hasPages())
+    <div class="d-flex flex-column align-items-center gap-2 mt-3">
+        <div class="small text-muted">
+            {{ $clients->firstItem() }}–{{ $clients->lastItem() }} de {{ $clients->total() }}
+        </div>
+        {{ $clients->onEachSide(0)->links('pagination::bootstrap-5') }}
+    </div>
+    @endif
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    document.querySelectorAll('tr.row-clickable').forEach((row) => {
+        row.addEventListener('click', (e) => {
+            if (e.target.closest('a, button')) return;
+            if (window.getSelection().toString()) return;
+            window.location = row.dataset.href;
+        });
+    });
+</script>
+@endpush

@@ -959,3 +959,130 @@ main.container-fluid > .d-flex:first-child h1::before {
 .client-avatar--lg.client-avatar--company {
     font-size: 1.625rem;
 }
+
+/* ============================================================
+   ─── FORM CHECK CARDS (radio-as-card, e.g. tipo de cobro) ───
+   ============================================================ */
+
+.form-check-card {
+    display: block;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 0.625rem 0.75rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+    margin: 0;
+}
+
+.form-check-card:hover {
+    background-color: var(--color-surface-alt);
+}
+
+.form-check-card:has(input:checked) {
+    border-color: var(--color-accent);
+    background-color: var(--color-primary-soft);
+}
+
+.form-check-card input {
+    cursor: pointer;
+}
+
+/* ============================================================
+   ─── CLICKABLE TABLE ROWS ───
+   ============================================================ */
+
+tr.row-clickable {
+    cursor: pointer;
+}
+
+tr.row-clickable:hover {
+    background-color: var(--color-surface-hover) !important;
+}
+
+tr.row-clickable .fa-chevron-right {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+tr.row-clickable:hover .fa-chevron-right {
+    opacity: 1;
+}
+
+/* Pagination — align with theme */
+.pagination {
+    margin-bottom: 0;
+    gap: 2px;
+}
+
+.page-link {
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm) !important;
+    padding: 0.375rem 0.7rem;
+    font-size: 0.875rem;
+}
+
+.page-link:hover {
+    background-color: var(--color-surface-alt);
+    color: var(--color-text);
+    border-color: var(--color-border-strong);
+}
+
+.page-item.active .page-link {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #fff;
+}
+
+.page-item.disabled .page-link {
+    color: var(--color-text-soft);
+    background-color: transparent;
+    border-color: var(--color-border);
+}
+
+/* ============================================================
+   ─── MOBILE LIST TILES (policies + clients) ───
+   Card-per-row layout shown below lg breakpoint instead of tables.
+   ============================================================ */
+
+.policy-tile,
+.client-tile {
+    display: block;
+    text-decoration: none;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md, 10px);
+    padding: 0.875rem 1rem;
+    margin-bottom: 0.625rem;
+    background-color: var(--color-surface);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
+}
+
+.policy-tile:last-child,
+.client-tile:last-child {
+    margin-bottom: 0;
+}
+
+.policy-tile:hover,
+.policy-tile:focus,
+.client-tile:hover,
+.client-tile:focus {
+    color: var(--color-text);
+    border-color: var(--color-border-strong, #c8c4b8);
+    box-shadow: var(--shadow-sm);
+}
+
+.policy-tile:active,
+.client-tile:active {
+    transform: scale(0.995);
+}
+
+/* Overdue policies get a left accent stripe so they stand out in the stack */
+.policy-tile--overdue {
+    border-left: 3px solid var(--color-danger);
+}
+
+/* Utility: allow flex children to shrink so text-truncate works */
+.min-w-0 {
+    min-width: 0;
+}

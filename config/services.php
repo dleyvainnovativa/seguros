@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'firebase' => [
+        'api_key'     => env('VITE_FIREBASE_API_KEY'),
+        'auth_domain' => env('VITE_FIREBASE_AUTH_DOMAIN'),
+        'project_id'  => env('VITE_FIREBASE_PROJECT_ID'),
+    ],
+
 ];

@@ -20,9 +20,9 @@
         </p>
     </div>
     <div class="d-flex gap-2">
-        <a href="#" class="btn btn-outline-secondary">
+        <!-- <a href="#" class="btn btn-outline-secondary">
             <i class="fa-solid fa-file-export me-1"></i> Exportar
-        </a>
+        </a> -->
     </div>
 </div>
 
@@ -142,7 +142,7 @@
 
             <div class="col-md-2 d-flex gap-2">
                 <button type="submit" class="btn btn-primary flex-grow-1">
-                    <i class="fa-solid fa-filter me-1"></i> Filtrar
+                    <i class="fa-solid fa-search me-1"></i> Filtrar
                 </button>
                 @if($filters['search'] || $filters['insurance_company_id'])
                 <a href="{{ route('reportes.index') }}"
@@ -156,15 +156,15 @@
     </div>
 </div>
 
-{{-- ───────── Policy table ───────── --}}
-<div class="card">
+{{-- ───────── Policy table — desktop ───────── --}}
+<div class="card d-none d-lg-block">
     <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
         <h2 class="h6 mb-0">
             <i class="fa-solid fa-list me-2 text-primary"></i>
             Pólizas en el reporte
         </h2>
         <span class="small text-muted">
-            {{ $policies->count() }} {{ $policies->count() === 1 ? 'resultado' : 'resultados' }}
+            {{ $policies->total() }} {{ $policies->total() === 1 ? 'resultado' : 'resultados' }}
         </span>
     </div>
     <div class="table-responsive">
@@ -178,7 +178,7 @@
                     <th class="text-end">Monto</th>
                     <th>Frecuencia</th>
                     <th class="text-center">Estado</th>
-                    <th class="text-end pe-4" style="width: 140px;">Acciones</th>
+                    <th class="text-end pe-4" style="width: 50px;"></th>
                 </tr>
             </thead>
             <tbody>
@@ -200,6 +200,66 @@
             </tbody>
         </table>
     </div>
+
+    @if($policies->hasPages())
+    <div class="card-footer bg-white border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small text-muted">
+            Mostrando {{ $policies->firstItem() }}–{{ $policies->lastItem() }}
+            de {{ $policies->total() }}
+        </div>
+        {{ $policies->onEachSide(1)->links('pagination::bootstrap-5') }}
+    </div>
+    @endif
+</div>
+
+{{-- ───────── Policy list — mobile ───────── --}}
+<div class="d-lg-none">
+    <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+        <h2 class="h6 mb-0">
+            <i class="fa-solid fa-list me-2 text-primary"></i>
+            Pólizas en el reporte
+        </h2>
+        <span class="small text-muted">
+            {{ $policies->total() }} {{ $policies->total() === 1 ? 'resultado' : 'resultados' }}
+        </span>
+    </div>
+
+    @forelse($policies as $policy)
+    @include('polizas.partials.policy_card', ['policy' => $policy])
+    @empty
+    <div class="card">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="fa-solid fa-folder-open fs-1 d-block mb-2 opacity-50"></i>
+            @if($filters['search'] || $filters['insurance_company_id'])
+            No se encontraron pólizas con los filtros aplicados.
+            <a href="{{ route('reportes.index') }}" class="d-block mt-2">Limpiar filtros</a>
+            @else
+            Aún no hay pólizas cargadas.
+            @endif
+        </div>
+    </div>
+    @endforelse
+
+    @if($policies->hasPages())
+    <div class="d-flex flex-column align-items-center gap-2 mt-3">
+        <div class="small text-muted">
+            {{ $policies->firstItem() }}–{{ $policies->lastItem() }} de {{ $policies->total() }}
+        </div>
+        {{ $policies->onEachSide(0)->links('pagination::bootstrap-5') }}
+    </div>
+    @endif
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    document.querySelectorAll('tr.row-clickable').forEach((row) => {
+        row.addEventListener('click', (e) => {
+            if (e.target.closest('a, button')) return;
+            if (window.getSelection().toString()) return;
+            window.location = row.dataset.href;
+        });
+    });
+</script>
+@endpush

@@ -17,14 +17,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     @vite(['resources/css/app.scss', 'resources/css/theme.css', 'resources/js/app.js'])
 
-
-    {{-- App theme --}}
-    <link href="{{ asset('css/theme.css') }}" rel="stylesheet">
-
     @stack('head')
 </head>
 
-<body class="bg-light">
+<body>
 
     {{-- ───────────────────────  HEADER  ─────────────────────── --}}
     <header class="app-header">
@@ -89,40 +85,6 @@
                         <i class="fa-solid fa-magnifying-glass"></i>
                     </button>
 
-                    {{-- Notifications --}}
-                    @php
-                    $notifCount = auth()->user()?->unreadNotifications->count() ?? 0;
-                    @endphp
-                    <div class="dropdown">
-                        <button class="btn btn-icon app-header__icon-btn position-relative"
-                            type="button"
-                            data-bs-toggle="dropdown"
-                            aria-expanded="false"
-                            aria-label="Notificaciones">
-                            <i class="fa-solid fa-bell"></i>
-                            @if($notifCount > 0)
-                            <span class="app-header__badge">{{ $notifCount > 9 ? '9+' : $notifCount }}</span>
-                            @endif
-                        </button>
-                        <div class="dropdown-menu dropdown-menu-end app-header__notif-menu">
-                            <div class="px-3 py-2 d-flex justify-content-between align-items-center">
-                                <strong class="small">Notificaciones</strong>
-                                @if($notifCount > 0)
-                                <a href="#" class="small text-decoration-none">Marcar leídas</a>
-                                @endif
-                            </div>
-                            <hr class="m-0">
-                            @if($notifCount === 0)
-                            <div class="text-center text-muted small py-4 px-3">
-                                <i class="fa-regular fa-bell-slash fs-4 d-block mb-2 opacity-50"></i>
-                                Sin notificaciones nuevas
-                            </div>
-                            @else
-                            {{-- Notification list goes here --}}
-                            @endif
-                        </div>
-                    </div>
-
                     {{-- User menu --}}
                     <div class="dropdown">
                         <button class="btn app-header__user-btn d-flex align-items-center"
@@ -151,22 +113,20 @@
                                 <hr class="dropdown-divider">
                             </li>
                             <li>
-                                <a class="dropdown-item" href="#">
+                                <a class="dropdown-item" href="{{ route('profile.edit') }}">
                                     <i class="fa-solid fa-user me-2 text-muted"></i>Mi perfil
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="#">
-                                    <i class="fa-solid fa-gear me-2 text-muted"></i>Configuración
                                 </a>
                             </li>
                             <li>
                                 <hr class="dropdown-divider">
                             </li>
                             <li>
-                                <a class="dropdown-item text-danger" href="{{route('logout')}}">
-                                    <i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Cerrar sesión
-                                </a>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Cerrar sesión
+                                    </button>
+                                </form>
                             </li>
                         </ul>
                     </div>
@@ -182,7 +142,7 @@
                 <span class="app-header__brand-mark">
                     <i class="fa-solid fa-shield-halved"></i>
                 </span>
-                <span class="app-header__brand-text ms-3">Seguros App</span>
+                <span class="app-header__brand-text">Seguros App</span>
             </a>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
         </div>
@@ -203,18 +163,18 @@
                     <span>Reportes</span>
                 </a>
                 <hr class="my-2">
-                <a href="#" class="app-drawer__link">
+                <a href="{{ route('profile.edit') }}"
+                    class="app-drawer__link {{ request()->routeIs('profile.*') ? 'is-active' : '' }}">
                     <i class="fa-solid fa-user"></i>
                     <span>Mi perfil</span>
                 </a>
-                <a href="#" class="app-drawer__link">
-                    <i class="fa-solid fa-gear"></i>
-                    <span>Configuración</span>
-                </a>
-                <a href="{{route('logout')}}" class="app-drawer__link text-danger">
-                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
-                    <span>Cerrar sesión</span>
-                </a>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="app-drawer__link text-danger w-100 border-0 bg-transparent text-start">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                        <span>Cerrar sesión</span>
+                    </button>
+                </form>
             </nav>
 
             {{-- Bottom action — thumb-reachable on mobile --}}
@@ -254,7 +214,7 @@
     </div>
 
     {{-- ───────────────────────  MAIN  ─────────────────────── --}}
-    <main class="app-main container-fluid px-3 px-lg-4 py-4 bg-light">
+    <main class="app-main container-fluid px-3 px-lg-4 py-4">
         @yield('content')
     </main>
 

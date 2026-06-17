@@ -51,15 +51,6 @@
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        @if($client->phone)
-        <a href="tel:{{ $client->phone }}" class="btn btn-outline-success">
-            <i class="fa-solid fa-phone me-1"></i> Llamar
-        </a>
-        <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $client->phone) }}"
-            target="_blank" class="btn btn-outline-success">
-            <i class="fa-brands fa-whatsapp me-1"></i> WhatsApp
-        </a>
-        @endif
         @if($client->email)
         <a href="mailto:{{ $client->email }}" class="btn btn-outline-secondary">
             <i class="fa-solid fa-envelope me-1"></i> Email

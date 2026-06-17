@@ -33,7 +33,6 @@ class ReportsController extends Controller
         // table operate on identical row sets.
         $query = Policy::query()
             ->where('agent_id', $agent->id)
-            ->whereDate('end_date', '>=', now())
             ->when($request->filled('search'), function ($q) use ($request) {
                 $search = $request->string('search')->toString();
                 $q->where(function ($q) use ($search) {
@@ -84,11 +83,14 @@ class ReportsController extends Controller
                 ]),
             ])
             ->orderByDesc('start_date')
-            ->get()
-            ->map(function (Policy $policy) {
-                $policy->urgency = $this->computeUrgency($policy);
-                return $policy;
-            });
+            ->paginate(20)
+            ->withQueryString();
+
+        // Attach urgency to the current page rows only.
+        $policies->getCollection()->transform(function (Policy $policy) {
+            $policy->urgency = $this->computeUrgency($policy);
+            return $policy;
+        });
 
         return view('polizas.reports', [
             'kpis' => [

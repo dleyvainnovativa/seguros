@@ -14,9 +14,9 @@
         </p>
     </div>
     <div class="d-flex gap-2">
-        <a href="#" class="btn btn-outline-secondary">
+        <!-- <a href="#" class="btn btn-outline-secondary">
             <i class="fa-solid fa-file-export me-1"></i> Exportar
-        </a>
+        </a> -->
         <a href="{{ route('polizas.create') }}" class="btn btn-primary">
             <i class="fa-solid fa-cloud-arrow-up me-1"></i> Cargar póliza
         </a>
@@ -136,15 +136,15 @@
             @endif
             <div class="col-md-1 d-grid">
                 <button type="submit" class="btn btn-dark">
-                    <i class="fa-solid fa-filter"></i>
+                    <i class="fa-solid fa-search"></i>
                 </button>
             </div>
         </form>
     </div>
 </div>
 
-{{-- Policy table --}}
-<div class="card">
+{{-- Policy table — desktop --}}
+<div class="card d-none d-lg-block">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead class="bg-light">
@@ -156,7 +156,7 @@
                     <th class="text-end">Monto</th>
                     <th>Frecuencia</th>
                     <th class="text-center">Estado</th>
-                    <th class="text-end pe-4" style="width: 140px;">Acciones</th>
+                    <th class="text-end pe-4" style="width: 50px;"></th>
                 </tr>
             </thead>
             <tbody>
@@ -179,6 +179,58 @@
             </tbody>
         </table>
     </div>
+
+    @if($policies->hasPages())
+    <div class="card-footer bg-white border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small text-muted">
+            Mostrando {{ $policies->firstItem() }}–{{ $policies->lastItem() }}
+            de {{ $policies->total() }}
+        </div>
+        {{ $policies->onEachSide(1)->links('pagination::bootstrap-5') }}
+    </div>
+    @endif
+</div>
+
+{{-- Policy list — mobile --}}
+<div class="d-lg-none">
+    @forelse($policies as $policy)
+    @include('polizas.partials.policy_card', ['policy' => $policy])
+    @empty
+    <div class="card">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="fa-solid fa-folder-open fs-1 d-block mb-2 opacity-50"></i>
+            @if($filters['search'] || $filters['insurance_company_id'] || $filters['payment_period'] || $filters['urgency'])
+            No se encontraron pólizas con los filtros aplicados.
+            <a href="{{ route('polizas.index') }}" class="d-block mt-2">Limpiar filtros</a>
+            @else
+            Aún no hay pólizas cargadas.
+            @endif
+        </div>
+    </div>
+    @endforelse
+
+    @if($policies->hasPages())
+    <div class="d-flex flex-column align-items-center gap-2 mt-3">
+        <div class="small text-muted">
+            {{ $policies->firstItem() }}–{{ $policies->lastItem() }} de {{ $policies->total() }}
+        </div>
+        {{ $policies->onEachSide(0)->links('pagination::bootstrap-5') }}
+    </div>
+    @endif
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    // Clickable table rows — navigate to data-href on click, but not when
+    // the user is selecting text or clicked a real link/button inside.
+    document.querySelectorAll('tr.row-clickable').forEach((row) => {
+        row.addEventListener('click', (e) => {
+            if (e.target.closest('a, button')) return;
+            if (window.getSelection().toString()) return;
+            window.location = row.dataset.href;
+        });
+    });
+</script>
+@endpush

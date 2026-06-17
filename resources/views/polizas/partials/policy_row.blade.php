@@ -4,7 +4,7 @@
     Expects: $policy with urgency, client, insuranceCompany, nextPayment, pending_payments_count.
     Shared between polizas.index and polizas.reports.
 --}}
-<tr class="{{ $policy->urgency->rowClass }}">
+<tr class="row-clickable {{ $policy->urgency->rowClass }}" data-href="{{ route('polizas.show', $policy) }}">
     {{-- Urgency cell - the primary signal --}}
     <td class="ps-4">
         <div class="d-flex align-items-center">
@@ -97,25 +97,8 @@
         </span>
     </td>
 
-    {{-- Actions --}}
+    {{-- Chevron — the whole row is clickable --}}
     <td class="text-end pe-4">
-        @if($policy->client->phone)
-        <a href="tel:{{ $policy->client->phone }}"
-            class="btn btn-sm btn-outline-success"
-            title="Llamar a {{ $policy->client->full_name }}">
-            <i class="fa-solid fa-phone"></i>
-        </a>
-        <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $policy->client->phone) }}"
-            target="_blank"
-            class="btn btn-sm btn-outline-success"
-            title="WhatsApp">
-            <i class="fa-brands fa-whatsapp"></i>
-        </a>
-        @endif
-        <a href="{{ route('polizas.show', $policy) }}"
-            class="btn btn-sm btn-outline-primary"
-            title="Ver detalle">
-            <i class="fa-solid fa-eye"></i>
-        </a>
+        <i class="fa-solid fa-chevron-right text-muted small"></i>
     </td>
 </tr>

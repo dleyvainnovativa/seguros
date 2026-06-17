@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\PaymentStatus;
 use App\Enums\PolicyStatus;
 use App\Models\Policy;
-use App\Services\Payments\PaymentScheduleGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -23,24 +22,25 @@ class PolizasController extends Controller
     {
         $agent = $request->user();
 
-        // Eager-load relations needed by the view to avoid N+1 queries.
-        // The `nextPayment` relation pulls only the soonest unpaid payment
-        // per policy — the one that drives urgency.
-        $policies = Policy::query()
+        // ── Base filtered query (shared by summary + table) ──────────────
+        // A correlated subquery gives each policy the due_date of its
+        // soonest unpaid installment. Used for both SQL ordering and
+        // urgency-band filtering, so pagination and sort stay consistent.
+        $pendingStatuses = [
+            PaymentStatus::Pending->value,
+            PaymentStatus::Partial->value,
+            PaymentStatus::Overdue->value,
+        ];
+
+        $nextDueSub = \App\Models\Payment::query()
+            ->selectRaw('MIN(due_date)')
+            ->whereColumn('payments.policy_id', 'policies.id')
+            ->whereIn('status', $pendingStatuses);
+
+        $base = Policy::query()
             ->where('agent_id', $agent->id)
-            ->with([
-                'client:id,full_name,tax_id,phone,email',
-                'insuranceCompany:id,name,short_name',
-                'nextPayment',
-            ])
-            ->withCount([
-                'payments as pending_payments_count' => fn($q) =>
-                $q->whereIn('status', [
-                    PaymentStatus::Pending->value,
-                    PaymentStatus::Partial->value,
-                    PaymentStatus::Overdue->value,
-                ]),
-            ])
+            ->select('policies.*')
+            ->selectSub($nextDueSub, 'next_due_date')
             ->when($request->filled('search'), function ($q) use ($request) {
                 $search = $request->string('search')->toString();
                 $q->where(function ($q) use ($search) {
@@ -59,42 +59,37 @@ class PolizasController extends Controller
                 $request->filled('payment_period'),
                 fn($q) =>
                 $q->where('payment_period', $request->string('payment_period'))
-            )
-            ->when($request->filled('urgency'), function ($q) use ($request) {
-                // Filter by urgency band; we'll compute the actual days
-                // in PHP after pulling rows since SQL ranges across drivers
-                // get tricky with date math.
-                // Here we narrow the SQL side: only policies with a pending payment.
-                $q->whereHas(
-                    'payments',
-                    fn($q) =>
-                    $q->whereIn('status', [
-                        PaymentStatus::Pending->value,
-                        PaymentStatus::Partial->value,
-                    ])
-                );
-            })
-            ->get()
-            ->map(function (Policy $policy) {
-                // Attach computed urgency band for the view.
-                $policy->urgency = $this->computeUrgency($policy);
-                return $policy;
-            })
-            // Filter by urgency band AFTER computing (the SQL side narrowed it).
-            ->when(
-                $request->filled('urgency'),
-                fn($collection) =>
-                $collection->where('urgency.key', $request->string('urgency')->toString())
-            )
-            // Sort: overdue first, then by days until due ascending.
-            // Policies with no pending payment go to the end.
-            ->sortBy([
-                ['urgency.order', 'asc'],
-                ['urgency.days', 'asc'],
-            ])
-            ->values();
+            );
 
-        $summary = $this->buildSummary($policies);
+        // Apply the urgency-band filter at SQL level (date math on next_due_date).
+        $this->applyUrgencyFilter($base, $request->input('urgency'), $pendingStatuses);
+
+        // ── Summary cards — count bands across the WHOLE filtered set ─────
+        // Lightweight: only need id + next_due_date to bucket.
+        $summary = $this->buildSummaryFromQuery(clone $base);
+
+        // ── Paginated table ──────────────────────────────────────────────
+        $policies = (clone $base)
+            ->with([
+                'client:id,full_name,tax_id,phone,email',
+                'insuranceCompany:id,name,short_name',
+                'nextPayment',
+            ])
+            ->withCount([
+                'payments as pending_payments_count' => fn($q) =>
+                $q->whereIn('status', $pendingStatuses),
+            ])
+            // Overdue/soonest first; policies with no pending payment last.
+            ->orderByRaw('next_due_date IS NULL ASC')
+            ->orderBy('next_due_date')
+            ->paginate(20)
+            ->withQueryString();
+
+        // Attach urgency objects for the view (per page row only).
+        $policies->getCollection()->transform(function (Policy $policy) {
+            $policy->urgency = $this->computeUrgency($policy);
+            return $policy;
+        });
 
         return view('polizas.index', [
             'policies' => $policies,
@@ -108,6 +103,116 @@ class PolizasController extends Controller
             'insuranceCompanies' => \App\Models\InsuranceCompany::active()->orderBy('name')->get(),
             'paymentPeriods'     => \App\Enums\PaymentPeriod::cases(),
         ]);
+    }
+
+    /**
+     * Narrow a query to a single urgency band using SQL date comparisons
+     * on the next_due_date subquery column.
+     */
+    private function applyUrgencyFilter($query, ?string $band, array $pendingStatuses): void
+    {
+        if (! $band) {
+            return;
+        }
+
+        $today = now()->toDateString();
+        $in = fn(int $days) => now()->addDays($days)->toDateString();
+
+        $hasPending = fn($q) => $q->whereHas(
+            'payments',
+            fn($p) =>
+            $p->whereIn('status', $pendingStatuses)
+        );
+
+        match ($band) {
+            'overdue' => $query->whereHas(
+                'payments',
+                fn($p) =>
+                $p->whereIn('status', $pendingStatuses)->whereDate('due_date', '<', $today)
+            ),
+            'critical' => $query->whereHas(
+                'payments',
+                fn($p) =>
+                $p->whereIn('status', $pendingStatuses)
+                    ->whereDate('due_date', '>=', $today)
+                    ->whereDate('due_date', '<=', $in(3))
+            ),
+            'soon' => $query->whereHas(
+                'payments',
+                fn($p) =>
+                $p->whereIn('status', $pendingStatuses)
+                    ->whereDate('due_date', '>=', $in(4))
+                    ->whereDate('due_date', '<=', $in(7))
+            ),
+            'upcoming' => $query->whereHas(
+                'payments',
+                fn($p) =>
+                $p->whereIn('status', $pendingStatuses)
+                    ->whereDate('due_date', '>=', $in(8))
+                    ->whereDate('due_date', '<=', $in(15))
+            ),
+            'comfortable' => $query->whereHas(
+                'payments',
+                fn($p) =>
+                $p->whereIn('status', $pendingStatuses)->whereDate('due_date', '>', $in(15))
+            ),
+            'none' => $query->whereDoesntHave(
+                'payments',
+                fn($p) =>
+                $p->whereIn('status', $pendingStatuses)
+            ),
+            default => null,
+        };
+    }
+
+    /**
+     * Build the urgency-band summary by bucketing every row in the filtered
+     * set (not just the current page). One light query with the next-payment
+     * relation; bucket and sum in a single pass.
+     */
+    private function buildSummaryFromQuery($query): array
+    {
+        $rows = $query
+            ->reorder()
+            ->with('nextPayment:id,policy_id,due_date,amount_due,status')
+            ->get(['policies.id']);
+
+        $today = now()->startOfDay();
+        $bands = [
+            'overdue' => 0,
+            'critical' => 0,
+            'soon' => 0,
+            'upcoming' => 0,
+            'comfortable' => 0,
+            'none' => 0
+        ];
+        $totalDue = 0.0;
+
+        foreach ($rows as $policy) {
+            $next = $policy->nextPayment;
+            if (! $next) {
+                $bands['none']++;
+                continue;
+            }
+
+            $totalDue += (float) $next->amount_due;
+
+            $days = (int) $today->diffInDays($next->due_date->startOfDay(), false);
+            $band = match (true) {
+                $days < 0   => 'overdue',
+                $days <= 3  => 'critical',
+                $days <= 7  => 'soon',
+                $days <= 15 => 'upcoming',
+                default     => 'comfortable',
+            };
+            $bands[$band]++;
+        }
+
+        return [
+            ...$bands,
+            'total'     => array_sum($bands),
+            'total_due' => $totalDue,
+        ];
     }
 
     /**
@@ -190,28 +295,6 @@ class PolizasController extends Controller
                 'order'      => 4,
             ],
         };
-    }
-
-    /**
-     * Aggregated counts for the summary cards at the top.
-     */
-    private function buildSummary($policies): array
-    {
-        $counts = $policies->countBy(fn($p) => $p->urgency->key);
-        $totalDue = $policies
-            ->filter(fn($p) => $p->urgency->key !== 'none')
-            ->sum(fn($p) => (float) $p->nextPayment->amount_due);
-
-        return [
-            'overdue'     => $counts->get('overdue', 0),
-            'critical'    => $counts->get('critical', 0),
-            'soon'        => $counts->get('soon', 0),
-            'upcoming'    => $counts->get('upcoming', 0),
-            'comfortable' => $counts->get('comfortable', 0),
-            'none'        => $counts->get('none', 0),
-            'total'       => $policies->count(),
-            'total_due'   => $totalDue,
-        ];
     }
 
     /**
@@ -358,7 +441,7 @@ class PolizasController extends Controller
     public function update(
         Request $request,
         Policy $policy,
-        PaymentScheduleGenerator $rebuilder,
+        \App\Services\Payments\PaymentScheduleRebuilder $rebuilder,
     ): \Illuminate\Http\RedirectResponse {
         abort_if($policy->agent_id !== $request->user()->id, 403);
 
@@ -388,6 +471,8 @@ class PolizasController extends Controller
             'policy.payment_period'       => ['required', 'in:monthly,quarterly,semiannual,annual,single'],
             'policy.tipo_pago'            => ['required', 'in:manual,domiciliado'],
             'policy.installments_total'   => ['required', 'integer', 'min:1', 'max:120'],
+            'policy.first_payment_amount'      => ['nullable', 'numeric', 'min:0'],
+            'policy.subsequent_payment_amount' => ['nullable', 'numeric', 'min:0'],
             'policy.notes'                => ['nullable', 'string', 'max:5000'],
 
             // Whether to rebuild the schedule (checkbox)
@@ -402,11 +487,13 @@ class PolizasController extends Controller
             'end_date',
             'total_premium',
             'payment_period',
-            'installments_total'
+            'installments_total',
+            'first_payment_amount',
+            'subsequent_payment_amount'
         ];
         $scheduleChanged = false;
         foreach ($scheduleFields as $f) {
-            if ((string) $policy->{$f} !== (string) $validated['policy'][$f]) {
+            if ((string) $policy->{$f} !== (string) ($validated['policy'][$f] ?? null)) {
                 $scheduleChanged = true;
                 break;
             }
@@ -423,10 +510,24 @@ class PolizasController extends Controller
 
             // Update policy.
             $policyData = $validated['policy'];
-            $policyData['installment_amount'] = round(
-                (float) $policyData['total_premium'] / max(1, (int) $policyData['installments_total']),
-                2,
-            );
+
+            // Normalize empty strings to null for the optional payment amounts.
+            $first      = ($policyData['first_payment_amount'] ?? null) !== null && $policyData['first_payment_amount'] !== ''
+                ? (float) $policyData['first_payment_amount'] : null;
+            $subsequent = ($policyData['subsequent_payment_amount'] ?? null) !== null && $policyData['subsequent_payment_amount'] !== ''
+                ? (float) $policyData['subsequent_payment_amount'] : null;
+
+            $policyData['first_payment_amount'] = $first;
+            $policyData['subsequent_payment_amount'] = $subsequent;
+
+            // If the agent specified an unequal schedule (both first & subsequent),
+            // installment_amount stays null — the generator uses the two amounts.
+            // Otherwise, compute the even split.
+            $hasUnequal = $first !== null && $subsequent !== null && (int) $policyData['installments_total'] > 1;
+            $policyData['installment_amount'] = $hasUnequal
+                ? null
+                : round((float) $policyData['total_premium'] / max(1, (int) $policyData['installments_total']), 2);
+
             $policy->update($policyData);
 
             // Rebuild schedule if the agent opted in AND something relevant changed.

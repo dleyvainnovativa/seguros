@@ -5,12 +5,19 @@
 
 @section('content')
 
+@if(session('success'))
+<div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+    <i class="fa-solid fa-circle-check me-1"></i> {{ session('success') }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+</div>
+@endif
+
 {{-- Breadcrumb + page header --}}
 <nav aria-label="breadcrumb" class="mb-2">
     <ol class="breadcrumb mb-0">
         <li class="breadcrumb-item">
             <a href="{{ route('polizas.index') }}" class="text-decoration-none">
-                <i class="fa-solid fa-chevron-left me-1"></i> Pólizas
+                <i class="fa-solid fa-arrow-left me-1"></i> Pólizas
             </a>
         </li>
         <li class="breadcrumb-item active">{{ $policy->policy_number }}</li>
@@ -40,12 +47,12 @@
         </p>
     </div>
     <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary">
+        <a href="{{ route('polizas.edit', $policy) }}" class="btn btn-outline-secondary">
             <i class="fa-solid fa-pen me-1"></i> Editar
-        </button>
-        <button class="btn btn-outline-secondary">
+        </a>
+        <!-- <button class="btn btn-outline-secondary">
             <i class="fa-solid fa-print me-1"></i> Imprimir
-        </button>
+        </button> -->
         @if($nextPayment && !$policy->isDomiciliado())
         <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#registerPaymentModal">
             <i class="fa-solid fa-money-bill-wave me-1"></i> Registrar pago
@@ -96,15 +103,15 @@
                     </div>
                 </div>
                 <div class="row g-3 text-center">
-                    <div class="col-md-4 col-12">
+                    <div class="col-4">
                         <div class="small text-muted text-uppercase" style="letter-spacing:.05em">Cobrado</div>
                         <div class="h5 mb-0 money text-success">${{ number_format($stats['total_paid'], 2) }}</div>
                     </div>
-                    <div class="col-md-4 col-12 border-start border-end">
+                    <div class="col-4 border-start border-end">
                         <div class="small text-muted text-uppercase" style="letter-spacing:.05em">Pendiente</div>
                         <div class="h5 mb-0 money text-warning">${{ number_format($stats['remaining'], 2) }}</div>
                     </div>
-                    <div class="col-md-4 col-12">
+                    <div class="col-4">
                         <div class="small text-muted text-uppercase" style="letter-spacing:.05em">Total</div>
                         <div class="h5 mb-0 money">${{ number_format($stats['total_due'], 2) }}</div>
                     </div>
