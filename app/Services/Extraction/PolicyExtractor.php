@@ -100,7 +100,7 @@ class PolicyExtractor
         $schemaPath = config('ai_extraction.paths.schema');
 
         if (! is_file($schemaPath)) {
-            throw new RuntimeException("Schema file not found: {$schemaPath}");
+            throw new RuntimeException("Archivo de esquema no encontrado: {$schemaPath}");
         }
 
         $schema = json_decode(file_get_contents($schemaPath));

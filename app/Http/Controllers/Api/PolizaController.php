@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Services\Extraction\DocumentTextExtractor;
 use App\Services\Extraction\ExtractionPersister;
 use App\Services\Extraction\PolicyExtractor;
@@ -62,7 +61,7 @@ class PolizaController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'An unexpected error occurred during extraction.',
+                'message' => 'Ocurrió un error inesperado durante la extracción.',
             ], 500);
         }
 
@@ -70,7 +69,7 @@ class PolizaController extends Controller
         if (! $result->valid) {
             return response()->json([
                 'success' => false,
-                'message' => 'AI extraction failed validation',
+                'message' => 'La extracción mediante IA no pasó la validación.',
                 'errors'  => $result->errors,
                 'data'    => $result->data,
                 'raw'     => $result->raw,
@@ -92,7 +91,7 @@ class PolizaController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Could not save policy: ' . $e->getMessage(),
+                'message' => 'No se pudo guardar la póliza: ' . $e->getMessage(),
                 'data'    => $result->data, // return what was extracted so the agent can save manually
             ], 422);
         }
@@ -106,6 +105,8 @@ class PolizaController extends Controller
                 'insurance_company_was_created' => $persisted->insuranceCompanyWasCreated,
                 'items_created'                 => $persisted->itemsCreated,
                 'payments_created'              => $persisted->paymentsCreated,
+                'is_renewal'                    => $persisted->isRenewal,
+                'renews_from_policy_id'         => $persisted->renewsFromPolicyId,
             ],
             'policy' => $persisted->policy,
         ], 201);

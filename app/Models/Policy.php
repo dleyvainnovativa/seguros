@@ -67,6 +67,7 @@ class Policy extends Model
         'source_filename',
         'notes',
         'created_by',
+        'renews_from_policy_id',
     ];
 
     protected function casts(): array
@@ -110,6 +111,31 @@ class Policy extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * The previous term this policy renewed from (null for an original term).
+     */
+    public function renewsFrom(): BelongsTo
+    {
+        return $this->belongsTo(Policy::class, 'renews_from_policy_id');
+    }
+
+    /**
+     * The next term that renewed FROM this policy (null if this is the latest).
+     * It's a hasOne because a given term is renewed at most once.
+     */
+    public function renewedBy(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Policy::class, 'renews_from_policy_id');
+    }
+
+    /**
+     * Whether this policy has been superseded by a renewal.
+     */
+    public function isRenewed(): bool
+    {
+        return $this->renewedBy()->exists();
     }
 
     public function items(): HasMany

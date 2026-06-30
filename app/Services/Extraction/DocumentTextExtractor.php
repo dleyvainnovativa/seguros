@@ -43,15 +43,15 @@ class DocumentTextExtractor
         $text = match ($extension) {
             'pdf'         => $this->fromPdf($path),
             'doc', 'docx' => $this->fromWord($path),
-            default       => throw new RuntimeException("Unsupported file type: {$extension}"),
+            default       => throw new RuntimeException("Tipo de archivo no compatible: {$extension}")
         };
 
         $normalized = $this->normalize($text);
 
         if (mb_strlen($normalized) < self::MIN_USABLE_CHARS) {
             throw new RuntimeException(
-                'Could not extract usable text from this document. ' .
-                    'It may be a scanned image PDF (needs OCR), password-protected, or corrupted.'
+                'No se pudo extraer texto utilizable de este documento. ' .
+                    'Puede ser un PDF de imagen escaneada (requiere OCR), estar protegido con contraseña o estar dañado.'
             );
         }
 
@@ -75,9 +75,9 @@ class DocumentTextExtractor
             return $this->parseWithPdfToText($path);
         } catch (Throwable $popplerError) {
             throw new RuntimeException(
-                'Could not extract text from PDF. Both smalot/pdfparser and pdftotext failed. ' .
-                    'The file may be corrupted, encrypted, or contain only scanned images. ' .
-                    'pdftotext error: ' . $popplerError->getMessage(),
+                'No se pudo extraer texto del PDF. Tanto smalot/pdfparser como pdftotext fallaron. ' .
+                    'El archivo puede estar dañado, cifrado o contener únicamente imágenes escaneadas. ' .
+                    'Error de pdftotext: ' . $popplerError->getMessage(),
                 previous: $popplerError,
             );
         }
@@ -129,7 +129,7 @@ class DocumentTextExtractor
 
         if (! $process->isSuccessful()) {
             throw new RuntimeException(
-                'pdftotext failed: ' . trim($process->getErrorOutput() ?: $process->getOutput())
+                'pdftotext falló: ' . trim($process->getErrorOutput() ?: $process->getOutput())
             );
         }
 
@@ -142,7 +142,7 @@ class DocumentTextExtractor
             $phpWord = IOFactory::load($path);
         } catch (Throwable $e) {
             throw new RuntimeException(
-                'Word document could not be parsed: ' . $e->getMessage(),
+                'No se pudo analizar el documento de Word: ' . $e->getMessage(),
                 previous: $e,
             );
         }

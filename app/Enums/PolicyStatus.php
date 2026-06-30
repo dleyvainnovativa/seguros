@@ -13,11 +13,11 @@ enum PolicyStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::PendingReview => 'Pendiente Revisión',
-            self::Active => 'Activo',
-            self::Expired => 'Expirado',
-            self::Cancelled => 'Cancelado',
-            self::Renewed => 'Renovación',
+            self::PendingReview => 'Pendiente de revisión',
+            self::Active => 'Activa',
+            self::Expired => 'Vencida',
+            self::Cancelled => 'Cancelada',
+            self::Renewed => 'Renovada',
         };
     }
 

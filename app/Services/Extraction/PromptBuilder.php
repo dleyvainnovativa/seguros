@@ -55,7 +55,7 @@ class PromptBuilder
     private function readFile(string $absolutePath): string
     {
         if (! is_file($absolutePath)) {
-            throw new RuntimeException("AI extraction file not found: {$absolutePath}");
+            throw new RuntimeException("Archivo de extracción de IA no encontrado: {$absolutePath}");
         }
 
         return file_get_contents($absolutePath);

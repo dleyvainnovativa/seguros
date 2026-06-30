@@ -50,9 +50,9 @@
         <a href="{{ route('polizas.edit', $policy) }}" class="btn btn-outline-secondary">
             <i class="fa-solid fa-pen me-1"></i> Editar
         </a>
-        <!-- <button class="btn btn-outline-secondary">
+        <button class="btn btn-outline-secondary">
             <i class="fa-solid fa-print me-1"></i> Imprimir
-        </button> -->
+        </button>
         @if($nextPayment && !$policy->isDomiciliado())
         <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#registerPaymentModal">
             <i class="fa-solid fa-money-bill-wave me-1"></i> Registrar pago
@@ -237,6 +237,64 @@
 
     {{-- RIGHT COLUMN: client + meta + next action --}}
     <div class="col-lg-4">
+
+        {{-- Renewal chain --}}
+        @if($policy->renewsFrom || $policy->renewedBy)
+        <div class="card mb-4 border-info">
+            <div class="card-header bg-white border-bottom">
+                <h2 class="h6 mb-0">
+                    <i class="fa-solid fa-rotate me-2 text-info"></i>
+                    Historial de renovación
+                </h2>
+            </div>
+            <div class="list-group list-group-flush">
+                @if($policy->renewsFrom)
+                <a href="{{ route('polizas.show', $policy->renewsFrom) }}"
+                    class="list-group-item list-group-item-action small">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="fa-solid fa-arrow-left me-1 text-muted"></i>
+                            Periodo anterior
+                        </span>
+                        <span class="text-muted">
+                            {{ $policy->renewsFrom->start_date->isoFormat('MMM YYYY') }}
+                            – {{ $policy->renewsFrom->end_date->isoFormat('MMM YYYY') }}
+                        </span>
+                    </div>
+                </a>
+                @endif
+
+                <div class="list-group-item small bg-light">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">
+                            <i class="fa-solid fa-circle-dot me-1 text-info"></i>
+                            Periodo actual
+                        </span>
+                        <span class="text-muted">
+                            {{ $policy->start_date->isoFormat('MMM YYYY') }}
+                            – {{ $policy->end_date->isoFormat('MMM YYYY') }}
+                        </span>
+                    </div>
+                </div>
+
+                @if($policy->renewedBy)
+                <a href="{{ route('polizas.show', $policy->renewedBy) }}"
+                    class="list-group-item list-group-item-action small">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="fa-solid fa-arrow-right me-1 text-success"></i>
+                            Renovada en
+                        </span>
+                        <span class="text-muted">
+                            {{ $policy->renewedBy->start_date->isoFormat('MMM YYYY') }}
+                            – {{ $policy->renewedBy->end_date->isoFormat('MMM YYYY') }}
+                        </span>
+                    </div>
+                </a>
+                @endif
+            </div>
+        </div>
+        @endif
 
         {{-- Next payment call-to-action --}}
         @if($nextPayment)

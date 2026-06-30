@@ -327,6 +327,8 @@ class PolizasController extends Controller
             'items',
             'payments' => fn($q) => $q->orderBy('installment_number'),
             'payments.recorder:id,name',
+            'renewsFrom:id,start_date,end_date',
+            'renewedBy:id,renews_from_policy_id,start_date,end_date',
         ]);
 
         // Build computed properties for the view.

@@ -19,5 +19,7 @@ final class PersistedExtraction
         public readonly int $itemsCreated,
         public readonly int $paymentsCreated,
         public readonly bool $needsReview,
+        public readonly bool $isRenewal = false,
+        public readonly ?int $renewsFromPolicyId = null,
     ) {}
 }

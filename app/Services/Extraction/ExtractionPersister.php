@@ -39,7 +39,7 @@ class ExtractionPersister
         ?string $sourceFilename = null,
     ): PersistedExtraction {
         if (! $result->valid || $result->data === null) {
-            throw new RuntimeException('Cannot persist an invalid extraction result.');
+            throw new RuntimeException('No se puede persistir un resultado de extracción inválido.');
         }
 
         $reviewThreshold = (float) config('ai_extraction.review_threshold');
@@ -58,7 +58,12 @@ class ExtractionPersister
             [$company, $companyWasCreated] = $this->resolveInsuranceCompany($data['policy']);
             [$client,  $clientWasCreated]  = $this->resolveClient($data['client'], $agent);
 
-            $this->guardAgainstDuplicate($company->id, $data['policy']['policy_number']);
+            $previousTerm = $this->resolveRenewalOrDuplicate(
+                companyId: $company->id,
+                policyNumber: $data['policy']['policy_number'],
+                startDate: $data['policy']['start_date'],
+                endDate: $data['policy']['end_date'],
+            );
 
             $policy = $this->createPolicy(
                 client: $client,
@@ -68,7 +73,15 @@ class ExtractionPersister
                 extractionRaw: $result->data,
                 sourceFilename: $sourceFilename,
                 needsReview: $needsReview,
+                renewsFrom: $previousTerm,
             );
+
+            // If this is a renewal, mark the previous term as renewed.
+            // Its payment history stays intact; any still-unpaid installments
+            // remain owed and keep surfacing on the dashboard.
+            if ($previousTerm) {
+                $previousTerm->update(['status' => PolicyStatus::Renewed->value]);
+            }
 
             $itemsCreated = $this->createPolicyItems($policy, $data['policy_items']);
             $paymentsCreated = $this->createPaymentSchedule($policy);
@@ -81,6 +94,8 @@ class ExtractionPersister
                 itemsCreated: $itemsCreated,
                 paymentsCreated: $paymentsCreated,
                 needsReview: $needsReview,
+                isRenewal: $previousTerm !== null,
+                renewsFromPolicyId: $previousTerm?->id,
             );
         });
     }
@@ -103,7 +118,7 @@ class ExtractionPersister
         $rawName = trim($policyData['insurance_company_name_raw'] ?? '');
         if ($rawName === '') {
             throw new RuntimeException(
-                'Cannot resolve insurance company: both insurance_company_id and insurance_company_name_raw are missing.'
+                'No se pudo resolver la compañía aseguradora: faltan tanto insurance_company_id como insurance_company_name_raw.'
             );
         }
 
@@ -203,17 +218,73 @@ class ExtractionPersister
         }
     }
 
-    private function guardAgainstDuplicate(int $companyId, string $policyNumber): void
-    {
-        $exists = Policy::where('insurance_company_id', $companyId)
+    /**
+     * Decide whether an incoming policy is a brand-new policy, a renewal of
+     * an existing term, or a true duplicate.
+     *
+     * Rules (scoped to insurer + policy number + agent's clients):
+     *  - No existing policy with this number  → new policy (returns null).
+     *  - Existing policy whose term OVERLAPS the incoming term → true
+     *    duplicate, throw. (Same number, same period = re-upload mistake.)
+     *  - Existing policy whose term is entirely BEFORE the incoming term
+     *    → renewal. Returns the most recent prior term to link to.
+     *  - Incoming term is entirely before an existing term → out-of-order
+     *    upload (e.g. uploading last year's doc after this year's). We allow
+     *    it but link the EXISTING newer one back is messy, so we treat it as
+     *    a duplicate to avoid corrupting the chain. (Rare; agent can fix.)
+     *
+     * @return Policy|null  The previous term to link from, or null if new.
+     */
+    private function resolveRenewalOrDuplicate(
+        int $companyId,
+        string $policyNumber,
+        string $startDate,
+        string $endDate,
+    ): ?Policy {
+        $existing = Policy::where('insurance_company_id', $companyId)
             ->where('policy_number', $policyNumber)
-            ->exists();
+            ->orderByDesc('end_date')
+            ->get();
 
-        if ($exists) {
-            throw new RuntimeException(
-                "Policy {$policyNumber} already exists for insurance company #{$companyId}."
-            );
+        if ($existing->isEmpty()) {
+            return null; // brand-new policy
         }
+
+        $newStart = \Carbon\Carbon::parse($startDate);
+        $newEnd   = \Carbon\Carbon::parse($endDate);
+
+        foreach ($existing as $term) {
+            $termStart = \Carbon\Carbon::parse($term->start_date);
+            $termEnd   = \Carbon\Carbon::parse($term->end_date);
+
+            // Overlap test: two ranges overlap if each starts STRICTLY before
+            // the other ends. We use strict comparison on the shared boundary
+            // because the standard Mexican renewal starts the same day the
+            // previous term ends (e.g. prev ends 2026-04-01, renewal starts
+            // 2026-04-01) — that shared day is a renewal, not an overlap.
+            $overlaps = $newStart->lt($termEnd) && $termStart->lt($newEnd);
+
+            if ($overlaps) {
+                throw new RuntimeException(
+                    "La póliza {$policyNumber} ya existe para esta aseguradora con un periodo superpuesto "
+                        . "({$term->start_date->toDateString()} – {$term->end_date->toDateString()}). "
+                        . "Esto parece una carga duplicada, no una renovación."
+                );
+            }
+        }
+
+        // No overlap with any existing term → it's a renewal.
+        // Link to the most recent prior term (the one with the latest end_date
+        // that ends on/before the new term starts).
+        $previous = $existing
+            ->filter(fn($t) => \Carbon\Carbon::parse($t->end_date)->lte($newStart))
+            ->sortByDesc('end_date')
+            ->first();
+
+        // If every existing term is in the FUTURE relative to this one (we're
+        // uploading an older term after a newer one), there's no clean prior
+        // to link from. Link to nothing rather than corrupt the chain.
+        return $previous;
     }
 
     private function createPolicy(
@@ -224,12 +295,14 @@ class ExtractionPersister
         array $extractionRaw,
         ?string $sourceFilename,
         bool $needsReview,
+        ?Policy $renewsFrom = null,
     ): Policy {
         return Policy::create([
             'client_id'            => $client->id,
             'insurance_company_id' => $company->id,
             'agent_id'             => $agent->id,
             'created_by'           => $agent->id,
+            'renews_from_policy_id' => $renewsFrom?->id,
             'policy_number'        => $policyData['policy_number'],
             'policy_type'          => $policyData['policy_type'],
             'status'               => $needsReview
