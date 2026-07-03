@@ -61,6 +61,21 @@ class PolizasController extends Controller
                 $q->where('payment_period', $request->string('payment_period'))
             );
 
+        // Payment due-date filter (month picker or custom range). Matches any
+        // policy that has at least one payment — paid or not — with a due_date
+        // in the resolved window.
+        [$dueFrom, $dueTo] = $this->resolvePaymentDateRange($request);
+        if ($dueFrom || $dueTo) {
+            $base->whereHas('payments', function ($q) use ($dueFrom, $dueTo) {
+                if ($dueFrom) {
+                    $q->whereDate('due_date', '>=', $dueFrom);
+                }
+                if ($dueTo) {
+                    $q->whereDate('due_date', '<=', $dueTo);
+                }
+            });
+        }
+
         // Apply the urgency-band filter at SQL level (date math on next_due_date).
         $this->applyUrgencyFilter($base, $request->input('urgency'), $pendingStatuses);
 
@@ -99,10 +114,50 @@ class PolizasController extends Controller
                 'insurance_company_id' => $request->input('insurance_company_id', ''),
                 'payment_period'       => $request->input('payment_period', ''),
                 'urgency'              => $request->input('urgency', ''),
+                'due_month'            => $request->input('due_month', ''),
+                'due_from'             => $request->input('due_from', ''),
+                'due_to'               => $request->input('due_to', ''),
             ],
             'insuranceCompanies' => \App\Models\InsuranceCompany::active()->orderBy('name')->get(),
             'paymentPeriods'     => \App\Enums\PaymentPeriod::cases(),
         ]);
+    }
+
+    /**
+     * Resolve the payment due-date filter into [from, to] date strings.
+     *
+     * Precedence: an explicit custom range (due_from / due_to) wins. If no
+     * range is given but a month is (due_month = 'YYYY-MM'), expand it to the
+     * first and last day of that month. Returns [null, null] when nothing set.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function resolvePaymentDateRange(Request $request): array
+    {
+        $from = $request->input('due_from');
+        $to   = $request->input('due_to');
+
+        // Custom range takes priority if either bound is provided.
+        if ($from || $to) {
+            return [
+                $from ? \Carbon\Carbon::parse($from)->toDateString() : null,
+                $to   ? \Carbon\Carbon::parse($to)->toDateString()   : null,
+            ];
+        }
+
+        // Month picker: 'YYYY-MM' → first & last day of that month.
+        $month = $request->input('due_month');
+        if ($month) {
+            try {
+                $start = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+                return [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()];
+            } catch (\Throwable $e) {
+                // Malformed month value — ignore the filter rather than error.
+                return [null, null];
+            }
+        }
+
+        return [null, null];
     }
 
     /**

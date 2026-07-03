@@ -110,45 +110,75 @@
 {{-- ───────── Filters ───────── --}}
 <div class="card mb-4">
     <div class="card-body">
-        <form method="GET" action="{{ route('reportes.index') }}" class="row g-3 align-items-end">
+        <form method="GET" action="{{ route('reportes.index') }}">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <label for="search" class="form-label small text-muted mb-1">Buscar</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input type="text"
+                            class="form-control"
+                            id="search"
+                            name="search"
+                            value="{{ $filters['search'] }}"
+                            placeholder="Número de póliza, nombre del cliente o RFC">
+                    </div>
+                </div>
 
-            <div class="col-md-6">
-                <label for="search" class="form-label small text-muted mb-1">Buscar</label>
-                <div class="input-group">
-                    <span class="input-group-text bg-white">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                    </span>
-                    <input type="text"
-                        class="form-control"
-                        id="search"
-                        name="search"
-                        value="{{ $filters['search'] }}"
-                        placeholder="Número de póliza, nombre del cliente o RFC">
+                <div class="col-md-6">
+                    <label for="insurance_company_id" class="form-label small text-muted mb-1">Aseguradora</label>
+                    <select class="form-select" id="insurance_company_id" name="insurance_company_id">
+                        <option value="">Todas</option>
+                        @foreach($insuranceCompanies as $company)
+                        <option value="{{ $company->id }}"
+                            @selected((string) $filters['insurance_company_id']===(string) $company->id)>
+                            {{ $company->name }}
+                        </option>
+                        @endforeach
+                    </select>
                 </div>
             </div>
 
-            <div class="col-md-4">
-                <label for="insurance_company_id" class="form-label small text-muted mb-1">Aseguradora</label>
-                <select class="form-select" id="insurance_company_id" name="insurance_company_id">
-                    <option value="">Todas</option>
-                    @foreach($insuranceCompanies as $company)
-                    <option value="{{ $company->id }}"
-                        @selected((string) $filters['insurance_company_id']===(string) $company->id)>
-                        {{ $company->name }}
-                    </option>
-                    @endforeach
-                </select>
+            {{-- Payment due-date filter: month picker OR custom range --}}
+            <div class="row g-3 align-items-end mt-0" id="dateFilterRow"
+                @if(!$filters['due_month'] && !$filters['due_from'] && !$filters['due_to']) style="display:none;" @endif>
+                <div class="col-md-3">
+                    <label for="due_month" class="form-label small text-muted mb-1">
+                        <i class="fa-regular fa-calendar me-1"></i>Pagos en el mes
+                    </label>
+                    <input type="month" class="form-control" id="due_month" name="due_month"
+                        value="{{ $filters['due_month'] }}">
+                </div>
+                <div class="col-md-1 text-center pb-2 d-none d-md-block">
+                    <span class="text-muted small">o</span>
+                </div>
+                <div class="col-md-3">
+                    <label for="due_from" class="form-label small text-muted mb-1">Desde</label>
+                    <input type="date" class="form-control" id="due_from" name="due_from"
+                        value="{{ $filters['due_from'] }}">
+                </div>
+                <div class="col-md-3">
+                    <label for="due_to" class="form-label small text-muted mb-1">Hasta</label>
+                    <input type="date" class="form-control" id="due_to" name="due_to"
+                        value="{{ $filters['due_to'] }}">
+                </div>
             </div>
 
-            <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-primary flex-grow-1">
-                    <i class="fa-solid fa-search me-1"></i> Filtrar
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-filter me-1"></i> Filtrar
                 </button>
-                @if($filters['search'] || $filters['insurance_company_id'])
-                <a href="{{ route('reportes.index') }}"
-                    class="btn btn-outline-secondary"
-                    title="Limpiar filtros">
-                    <i class="fa-solid fa-xmark"></i>
+                <button type="button" class="btn btn-outline-secondary" id="toggleDateFilter">
+                    <i class="fa-regular fa-calendar me-1"></i>
+                    <span id="toggleDateFilterLabel">
+                        {{ ($filters['due_month'] || $filters['due_from'] || $filters['due_to']) ? 'Ocultar fechas' : 'Filtrar por fecha de pago' }}
+                    </span>
+                </button>
+                @if($filters['search'] || $filters['insurance_company_id'] || $filters['due_month'] || $filters['due_from'] || $filters['due_to'])
+                <a href="{{ route('reportes.index') }}" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-xmark me-1"></i> Limpiar
                 </a>
                 @endif
             </div>
@@ -261,5 +291,35 @@
             window.location = row.dataset.href;
         });
     });
+
+    (function() {
+        const toggle = document.getElementById('toggleDateFilter');
+        const row = document.getElementById('dateFilterRow');
+        const label = document.getElementById('toggleDateFilterLabel');
+        const monthEl = document.getElementById('due_month');
+        const fromEl = document.getElementById('due_from');
+        const toEl = document.getElementById('due_to');
+
+        if (toggle) {
+            toggle.addEventListener('click', () => {
+                const hidden = row.style.display === 'none';
+                row.style.display = hidden ? '' : 'none';
+                label.textContent = hidden ? 'Ocultar fechas' : 'Filtrar por fecha de pago';
+            });
+        }
+        if (monthEl) {
+            monthEl.addEventListener('input', () => {
+                if (monthEl.value) {
+                    fromEl.value = '';
+                    toEl.value = '';
+                }
+            });
+        }
+        [fromEl, toEl].forEach(el => el && el.addEventListener('input', () => {
+            if (fromEl.value || toEl.value) {
+                monthEl.value = '';
+            }
+        }));
+    })();
 </script>
 @endpush

@@ -26,7 +26,7 @@
 {{-- Summary stat cards --}}
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-4 col-xl-2">
-        <a href="{{ route('polizas.index', ['urgency' => 'overdue']) }}" class="text-decoration-none text-reset">
+        <a href="{{ route('polizas.index', array_merge(request()->query(), ['urgency' => 'overdue'])) }}" class="text-decoration-none text-reset">
             <div class="card stat-card stat-overdue h-100">
                 <div class="card-body">
                     <div class="stat-label"><i class="fa-solid fa-triangle-exclamation me-1 text-danger"></i> Vencidos</div>
@@ -36,7 +36,7 @@
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
-        <a href="{{ route('polizas.index', ['urgency' => 'critical']) }}" class="text-decoration-none text-reset">
+        <a href="{{ route('polizas.index', array_merge(request()->query(), ['urgency' => 'critical'])) }}" class="text-decoration-none text-reset">
             <div class="card stat-card stat-critical h-100">
                 <div class="card-body">
                     <div class="stat-label"><i class="fa-solid fa-bell me-1" style="color:#fd7e14"></i> Crítico (0–3 d)</div>
@@ -46,7 +46,7 @@
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
-        <a href="{{ route('polizas.index', ['urgency' => 'soon']) }}" class="text-decoration-none text-reset">
+        <a href="{{ route('polizas.index', array_merge(request()->query(), ['urgency' => 'soon'])) }}" class="text-decoration-none text-reset">
             <div class="card stat-card stat-soon h-100">
                 <div class="card-body">
                     <div class="stat-label"><i class="fa-solid fa-clock me-1 text-warning"></i> Pronto (4–7 d)</div>
@@ -56,7 +56,7 @@
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
-        <a href="{{ route('polizas.index', ['urgency' => 'upcoming']) }}" class="text-decoration-none text-reset">
+        <a href="{{ route('polizas.index', array_merge(request()->query(), ['urgency' => 'upcoming'])) }}" class="text-decoration-none text-reset">
             <div class="card stat-card stat-upcoming h-100">
                 <div class="card-body">
                     <div class="stat-label"><i class="fa-solid fa-calendar-day me-1 text-info"></i> Próximo (8–15 d)</div>
@@ -66,7 +66,7 @@
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
-        <a href="{{ route('polizas.index', ['urgency' => 'comfortable']) }}" class="text-decoration-none text-reset">
+        <a href="{{ route('polizas.index', array_merge(request()->query(), ['urgency' => 'comfortable'])) }}" class="text-decoration-none text-reset">
             <div class="card stat-card stat-comfortable h-100">
                 <div class="card-body">
                     <div class="stat-label"><i class="fa-solid fa-calendar-check me-1 text-success"></i> Holgado (15+ d)</div>
@@ -93,51 +93,91 @@
 {{-- Filters --}}
 <div class="card mb-4">
     <div class="card-body">
-        <form method="GET" action="{{ route('polizas.index') }}" class="row g-3 align-items-end">
-            <div class="col-md-5">
-                <label for="search" class="form-label small text-muted mb-1">Buscar</label>
-                <div class="input-group">
-                    <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass"></i></span>
-                    <input type="text"
-                        class="form-control"
-                        id="search"
-                        name="search"
-                        value="{{ $filters['search'] }}"
-                        placeholder="Cliente, RFC o número de póliza">
+        <form method="GET" action="{{ route('polizas.index') }}">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label for="search" class="form-label small text-muted mb-1">Buscar</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input type="text"
+                            class="form-control"
+                            id="search"
+                            name="search"
+                            value="{{ $filters['search'] }}"
+                            placeholder="Cliente, RFC o número de póliza">
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label for="insurance_company_id" class="form-label small text-muted mb-1">Aseguradora</label>
+                    <select class="form-select" id="insurance_company_id" name="insurance_company_id">
+                        <option value="">Todas</option>
+                        @foreach($insuranceCompanies as $company)
+                        <option value="{{ $company->id }}"
+                            @selected((string) $filters['insurance_company_id']===(string) $company->id)>
+                            {{ $company->name }}
+                        </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="payment_period" class="form-label small text-muted mb-1">Periodicidad</label>
+                    <select class="form-select" id="payment_period" name="payment_period">
+                        <option value="">Todas</option>
+                        @foreach($paymentPeriods as $period)
+                        <option value="{{ $period->value }}"
+                            @selected($filters['payment_period']===$period->value)>
+                            {{ $period->label() }}
+                        </option>
+                        @endforeach
+                    </select>
                 </div>
             </div>
-            <div class="col-md-3">
-                <label for="insurance_company_id" class="form-label small text-muted mb-1">Aseguradora</label>
-                <select class="form-select" id="insurance_company_id" name="insurance_company_id">
-                    <option value="">Todas</option>
-                    @foreach($insuranceCompanies as $company)
-                    <option value="{{ $company->id }}"
-                        @selected((string) $filters['insurance_company_id']===(string) $company->id)>
-                        {{ $company->name }}
-                    </option>
-                    @endforeach
-                </select>
+
+            {{-- Payment due-date filter: month picker OR custom range --}}
+            <div class="row g-3 align-items-end mt-0" id="dateFilterRow"
+                @if(!$filters['due_month'] && !$filters['due_from'] && !$filters['due_to']) style="display:none;" @endif>
+                <div class="col-md-3">
+                    <label for="due_month" class="form-label small text-muted mb-1">
+                        <i class="fa-regular fa-calendar me-1"></i>Pagos en el mes
+                    </label>
+                    <input type="month" class="form-control" id="due_month" name="due_month"
+                        value="{{ $filters['due_month'] }}">
+                </div>
+                <div class="col-md-1 text-center pb-2 d-none d-md-block">
+                    <span class="text-muted small">o</span>
+                </div>
+                <div class="col-md-3">
+                    <label for="due_from" class="form-label small text-muted mb-1">Desde</label>
+                    <input type="date" class="form-control" id="due_from" name="due_from"
+                        value="{{ $filters['due_from'] }}">
+                </div>
+                <div class="col-md-3">
+                    <label for="due_to" class="form-label small text-muted mb-1">Hasta</label>
+                    <input type="date" class="form-control" id="due_to" name="due_to"
+                        value="{{ $filters['due_to'] }}">
+                </div>
             </div>
-            <div class="col-md-3">
-                <label for="payment_period" class="form-label small text-muted mb-1">Periodicidad</label>
-                <select class="form-select" id="payment_period" name="payment_period">
-                    <option value="">Todas</option>
-                    @foreach($paymentPeriods as $period)
-                    <option value="{{ $period->value }}"
-                        @selected($filters['payment_period']===$period->value)>
-                        {{ $period->label() }}
-                    </option>
-                    @endforeach
-                </select>
-            </div>
+
             {{-- Keep urgency in the query string when set by a summary-card click --}}
             @if($filters['urgency'])
             <input type="hidden" name="urgency" value="{{ $filters['urgency'] }}">
             @endif
-            <div class="col-md-1 d-grid">
+
+            <div class="d-flex flex-wrap gap-2 mt-3">
                 <button type="submit" class="btn btn-dark">
-                    <i class="fa-solid fa-search"></i>
+                    <i class="fa-solid fa-filter me-1"></i> Filtrar
                 </button>
+                <button type="button" class="btn btn-outline-secondary" id="toggleDateFilter">
+                    <i class="fa-regular fa-calendar me-1"></i>
+                    <span id="toggleDateFilterLabel">
+                        {{ ($filters['due_month'] || $filters['due_from'] || $filters['due_to']) ? 'Ocultar fechas' : 'Filtrar por fecha de pago' }}
+                    </span>
+                </button>
+                @if($filters['search'] || $filters['insurance_company_id'] || $filters['payment_period'] || $filters['due_month'] || $filters['due_from'] || $filters['due_to'] || $filters['urgency'])
+                <a href="{{ route('polizas.index') }}" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-xmark me-1"></i> Limpiar
+                </a>
+                @endif
             </div>
         </form>
     </div>
@@ -232,5 +272,39 @@
             window.location = row.dataset.href;
         });
     });
+
+    // Payment date filter: toggle visibility + month/range mutual exclusivity.
+    (function() {
+        const toggle = document.getElementById('toggleDateFilter');
+        const row = document.getElementById('dateFilterRow');
+        const label = document.getElementById('toggleDateFilterLabel');
+        const monthEl = document.getElementById('due_month');
+        const fromEl = document.getElementById('due_from');
+        const toEl = document.getElementById('due_to');
+
+        if (toggle) {
+            toggle.addEventListener('click', () => {
+                const hidden = row.style.display === 'none';
+                row.style.display = hidden ? '' : 'none';
+                label.textContent = hidden ? 'Ocultar fechas' : 'Filtrar por fecha de pago';
+            });
+        }
+
+        // Choosing a month clears the custom range, and vice versa —
+        // the backend prioritizes the range, so this keeps intent clear.
+        if (monthEl) {
+            monthEl.addEventListener('input', () => {
+                if (monthEl.value) {
+                    fromEl.value = '';
+                    toEl.value = '';
+                }
+            });
+        }
+        [fromEl, toEl].forEach(el => el && el.addEventListener('input', () => {
+            if (fromEl.value || toEl.value) {
+                monthEl.value = '';
+            }
+        }));
+    })();
 </script>
 @endpush

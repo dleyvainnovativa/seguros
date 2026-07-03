@@ -51,6 +51,20 @@ class ReportsController extends Controller
                 $q->where('insurance_company_id', $request->integer('insurance_company_id'))
             );
 
+        // Payment due-date filter (month picker or custom range). Matches any
+        // policy with a payment (paid or not) whose due_date is in the window.
+        [$dueFrom, $dueTo] = $this->resolvePaymentDateRange($request);
+        if ($dueFrom || $dueTo) {
+            $query->whereHas('payments', function ($q) use ($dueFrom, $dueTo) {
+                if ($dueFrom) {
+                    $q->whereDate('due_date', '>=', $dueFrom);
+                }
+                if ($dueTo) {
+                    $q->whereDate('due_date', '<=', $dueTo);
+                }
+            });
+        }
+
         // ── KPI cards — single aggregate query ──────────────────────────
         // Pull sums and count in one DB roundtrip rather than four.
         $totals = (clone $query)
@@ -105,6 +119,9 @@ class ReportsController extends Controller
             'filters'            => [
                 'search'               => $request->input('search', ''),
                 'insurance_company_id' => $request->input('insurance_company_id', ''),
+                'due_month'            => $request->input('due_month', ''),
+                'due_from'             => $request->input('due_from', ''),
+                'due_to'               => $request->input('due_to', ''),
             ],
         ]);
     }
@@ -114,6 +131,37 @@ class ReportsController extends Controller
      * Kept local rather than extracted to a service — it's view-layer
      * concern and small enough to live here.
      */
+    /**
+     * Resolve the payment due-date filter into [from, to] date strings.
+     * Custom range wins; otherwise a 'YYYY-MM' month expands to its bounds.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function resolvePaymentDateRange(Request $request): array
+    {
+        $from = $request->input('due_from');
+        $to   = $request->input('due_to');
+
+        if ($from || $to) {
+            return [
+                $from ? \Carbon\Carbon::parse($from)->toDateString() : null,
+                $to   ? \Carbon\Carbon::parse($to)->toDateString()   : null,
+            ];
+        }
+
+        $month = $request->input('due_month');
+        if ($month) {
+            try {
+                $start = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+                return [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()];
+            } catch (\Throwable $e) {
+                return [null, null];
+            }
+        }
+
+        return [null, null];
+    }
+
     private function computeUrgency(Policy $policy): object
     {
         $next = $policy->nextPayment;
